@@ -63,6 +63,8 @@ AT 网络功能调试
    :local:
    :depth: 1
 
+网络调试会打印 IPv4 和 IPv6 数据包。在 Enable Network Debug 下，使用 Enable IPv4 packet debug 和 Enable IPv6 packet debug 选择 IP 版本，默认两者都已启用。不打印 IP 分片。
+
 .. _debug-at_tcp:
 
 TCP 调试
@@ -70,24 +72,32 @@ TCP 调试
 
   若要监控 TCP 或基于 TCP 的协议（如 SSL、HTTP、MQTT、WebSocket 等）的传出 (TX) 和传入 (RX) 数据包，请启用以下配置，最终的日志中将打印 TCP 数据包信息，包括 IP 总长度、TCP 数据长度、TCP 序列号、TCP 确认号、TCP 源端口、目标端口和 TCP 标志位 (TCP flags)。其中，TCP 标志位是 CWR(128)、ECN(64)、Urgent(32)、Ack(16)、Push(8)、Reset(4)、SYN(2) 和 FIN(1) 的累积值。
 
+  IPv4 日志标签是 ``@@tcp-tx`` 和 ``@@tcp-rx``。IPv6 日志标签是 ``@@tcp6-tx`` 和 ``@@tcp6-rx``。
+
   ::
 
     Component config > Log > Log Level > Default log verbosity > Info （或 Info 以上等级）
     Component config > AT > Enable ESP-AT Debug
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug
+    Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable IPv4 packet debug
+    Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable IPv6 packet debug
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable the TCP packet debug messages
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable the TCP packet debug messages > Specify the list of TCP port numbers to monitor > 0
 
 UDP 调试
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-  若要监控 UDP 或基于 UDP 的协议（如 DHCP、DNS、SNTP、mDNS 等）的传出 (TX) 和传入 (RX) 数据包，请启用以下配置，最终的日志中将会打印 UDP 数据包信息，其中包括 IP 总长度、源端口、目标端口和 UDP 数据长度。
+  若要监控 UDP 或基于 UDP 的协议（如 DHCP、DHCPv6、DNS、SNTP、mDNS 等）的传出 (TX) 和传入 (RX) 数据包，请启用以下配置，最终的日志中将会打印 UDP 数据包信息，其中包括 IP 总长度、源端口、目标端口和 UDP 数据长度。
+
+  IPv4 日志标签是 ``udp-tx`` 和 ``udp-rx``。IPv6 日志标签是 ``udp6-tx`` 和 ``udp6-rx``。
 
   ::
 
     Component config > Log > Log Level > Default log verbosity > Info （或 Info 以上等级）
     Component config > AT > Enable ESP-AT Debug
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug
+    Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable IPv4 packet debug
+    Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable IPv6 packet debug
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable the UDP packet debug messages
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable the UDP packet debug messages > Specify the list of outgoing UDP (UDP TX) port numbers to monitor
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable the UDP packet debug messages > Specify the list of incoming UDP (UDP RX) port numbers to monitor
@@ -108,11 +118,15 @@ ICMP 调试
 
   你可以启用以下配置以开启 ICMP 功能 (:ref:`AT+PING <cmd-CIPPING>`) 的调试日志：
 
+  IPv4 日志标签是 ``icmp-tx`` 和 ``icmp-rx``。IPv6 日志标签是 ``icmp6-tx`` 和 ``icmp6-rx``，只包含 ICMPv6 Echo Request 和 Echo Reply。
+
   ::
 
     Component config > Log > Log Level > Default log verbosity > Info （或 Info 以上等级）
     Component config > AT > Enable ESP-AT Debug
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug
+    Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable IPv4 packet debug
+    Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable IPv6 packet debug
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable the ICMP packet debug messages
 
 lwIP 网络调试
