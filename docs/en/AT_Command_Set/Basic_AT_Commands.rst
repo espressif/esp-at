@@ -1436,8 +1436,19 @@ Example
 :ref:`AT+SYSMFG <Basic-AT>`: Query or Set :term:`manufacturing nvs` User Partitions
 ------------------------------------------------------------------------------------
 
-Query Command
-^^^^^^^^^^^^^
+.. list::
+
+    * :ref:`sysmfg-query`
+    * :ref:`sysmfg-erase`
+    * :ref:`sysmfg-read`
+    * :ref:`sysmfg-write`
+    * :ref:`sysmfg-md5`
+    * :ref:`sysmfg-error`
+
+.. _sysmfg-query:
+
+Query Namespaces
+^^^^^^^^^^^^^^^^^
 
 **Function:**
 
@@ -1456,6 +1467,8 @@ Query all namespaces of :term:`manufacturing nvs` user partitions.
     +SYSMFG:<"namespace">
 
     OK
+
+.. _sysmfg-erase:
 
 Erase a namespace or key-value pair
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1502,6 +1515,8 @@ Example
 
     // Erase the client_cert.0 key-value pair of client_cert namespace (That is, erase the first client certificate)
     AT+SYSMFG=0,"client_cert","client_cert.0"
+
+.. _sysmfg-read:
 
 Read a namespace or key-value pair
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1589,6 +1604,8 @@ Example
     // Read the value of client_cert.0 key in client_cert namespace, from offset: 100 place, read 200 bytes
     AT+SYSMFG=1,"client_cert","client_cert.0",100,200
 
+.. _sysmfg-write:
+
 Write a key-value pair to a namespace
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -1653,6 +1670,8 @@ Example
 
     // Wait until AT command port returns ``>``, and then write 1164 bytes
 
+.. _sysmfg-md5:
+
 Read the MD5 of a Value
 ^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -1700,6 +1719,8 @@ Example
 ::
 
     AT+SYSMFG=3,"client_ca","client_ca.0"
+
+.. _sysmfg-error:
 
 Error Code
 ^^^^^^^^^^
