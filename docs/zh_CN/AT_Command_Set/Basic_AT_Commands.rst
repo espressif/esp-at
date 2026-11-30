@@ -1436,8 +1436,19 @@
 :ref:`AT+SYSMFG <Basic-AT>`：查询或读写 :term:`manufacturing nvs` 用户分区
 --------------------------------------------------------------------------------
 
-查询命令
-^^^^^^^^
+.. list::
+
+    * :ref:`sysmfg-query`
+    * :ref:`sysmfg-erase`
+    * :ref:`sysmfg-read`
+    * :ref:`sysmfg-write`
+    * :ref:`sysmfg-md5`
+    * :ref:`sysmfg-error`
+
+.. _sysmfg-query:
+
+查询命名空间
+^^^^^^^^^^^^
 
 **功能：**
 
@@ -1456,6 +1467,8 @@
     +SYSMFG:<"namespace">
 
     OK
+
+.. _sysmfg-erase:
 
 擦除命名空间或键值对
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -1502,6 +1515,8 @@
 
     // 擦除 client_cert 命名空间内的 client_cert.0 键值对（即：擦除默认的第 0 套客户端证书）
     AT+SYSMFG=0,"client_cert","client_cert.0"
+
+.. _sysmfg-read:
 
 读取命名空间或键值对
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -1589,6 +1604,8 @@
     // 读取 client_cert 命名空间内的 client_cert.0 主键的值，从偏移 100 的位置读取 200 字节
     AT+SYSMFG=1,"client_cert","client_cert.0",100,200
 
+.. _sysmfg-write:
+
 向命名空间内写入键值对
 ^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -1653,6 +1670,8 @@
 
     // 等待串口返回 > 后，写入 1164 字节的证书文件
 
+.. _sysmfg-md5:
+
 读取键值的 MD5
 ^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -1700,6 +1719,8 @@
 ::
 
     AT+SYSMFG=3,"client_ca","client_ca.0"
+
+.. _sysmfg-error:
 
 错误码
 ^^^^^^
