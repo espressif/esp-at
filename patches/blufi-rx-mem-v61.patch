@@ -1,0 +1,186 @@
+From b898c1e494c84bf05cf62e7c2328d494be0af920 Mon Sep 17 00:00:00 2001
+From: Chen Wu <chenwu@espressif.com>
+Date: Wed, 2 Dec 2026 15:28:09 +0800
+Subject: [PATCH] fix(blufi): reduce runtime memory on chips without an MPI
+
+---
+ .../btc/profile/esp/blufi/include/esp_blufi.h |  7 ++
+ .../profile/esp/blufi/nimble_host/esp_blufi.c | 70 +++++++++++++------
+ 2 files changed, 57 insertions(+), 20 deletions(-)
+
+diff --git a/components/bt/common/btc/profile/esp/blufi/include/esp_blufi.h b/components/bt/common/btc/profile/esp/blufi/include/esp_blufi.h
+index 5e800db..2b6774b 100644
+--- a/components/bt/common/btc/profile/esp/blufi/include/esp_blufi.h
++++ b/components/bt/common/btc/profile/esp/blufi/include/esp_blufi.h
+@@ -9,6 +9,8 @@
+ 
+ #include "esp_blufi_api.h"
+ #include "esp_err.h"
++#include "sdkconfig.h"
++#include "soc/soc_caps.h"
+ 
+ #ifdef CONFIG_BT_NIMBLE_ENABLED
+ #include "nimble/ble.h"
+@@ -46,6 +48,11 @@ void esp_blufi_gatt_svr_register_cb(struct ble_gatt_register_ctxt *ctxt, void *a
+ /* Initialise gatt server */
+ int esp_blufi_gatt_svr_init(void);
+ int esp_blufi_gatt_svr_deinit(void);
++
++#if !SOC_MPI_SUPPORTED
++void esp_blufi_rx_worker_release(void);
++#endif
++
+ void esp_blufi_btc_init(void);
+ void esp_blufi_btc_deinit(void);
+ #endif
+diff --git a/components/bt/common/btc/profile/esp/blufi/nimble_host/esp_blufi.c b/components/bt/common/btc/profile/esp/blufi/nimble_host/esp_blufi.c
+index a4db32a..f7d594a 100644
+--- a/components/bt/common/btc/profile/esp/blufi/nimble_host/esp_blufi.c
++++ b/components/bt/common/btc/profile/esp/blufi/nimble_host/esp_blufi.c
+@@ -54,7 +54,7 @@ static uint8_t ext_adv_pattern_1[] = {
+ 
+ #if !SOC_MPI_SUPPORTED
+ #define BLUFI_RX_QUEUE_LEN       8
+-#define BLUFI_RX_TASK_STACK_SIZE 8192
++#define BLUFI_RX_TASK_STACK_SIZE 4096
+ #define BLUFI_RX_TASK_PRIO       (tskIDLE_PRIORITY + 1)
+ 
+ typedef struct {
+@@ -64,20 +64,41 @@ typedef struct {
+ 
+ static QueueHandle_t s_blufi_rx_queue;
+ static TaskHandle_t s_blufi_rx_task_hdl;
++/* Set once the AES key exists. Later writes run on the NimBLE callback. */
++static bool s_blufi_rx_retired;
++
++static void blufi_rx_dispatch(blufi_rx_item_t *item)
++{
++    if (item->data == NULL) {
++        return;
++    }
++    btc_blufi_recv_handler(item->data, item->len);
++    free(item->data);
++    item->data = NULL;
++}
+ 
+ static void blufi_rx_task(void *arg)
+ {
+     blufi_rx_item_t item;
++    (void)arg;
+ 
+     while (xQueueReceive(s_blufi_rx_queue, &item, portMAX_DELAY) == pdTRUE) {
+         if (item.data == NULL) {
+             break;
+         }
++        blufi_rx_dispatch(&item);
++        if (s_blufi_rx_retired) {
++            break;
++        }
++    }
+ 
+-        btc_blufi_recv_handler(item.data, item.len);
+-        free(item.data);
++    while (s_blufi_rx_queue != NULL &&
++           xQueueReceive(s_blufi_rx_queue, &item, 0) == pdTRUE) {
++        blufi_rx_dispatch(&item);
+     }
+ 
++    /* Leave the queue for blufi_rx_worker_stop(). Deleting it here races
++     * with stop(), which wakes up once this handle is cleared. */
+     s_blufi_rx_task_hdl = NULL;
+     vTaskDelete(NULL);
+ }
+@@ -148,6 +169,15 @@ static void blufi_rx_worker_stop(void)
+     vQueueDelete(s_blufi_rx_queue);
+     s_blufi_rx_queue = NULL;
+ }
++
++void esp_blufi_rx_worker_release(void)
++{
++    s_blufi_rx_retired = true;
++    if (xTaskGetCurrentTaskHandle() == s_blufi_rx_task_hdl) {
++        return;
++    }
++    blufi_rx_worker_stop();
++}
+ #endif /* !SOC_MPI_SUPPORTED */
+ 
+ enum {
+@@ -264,12 +294,16 @@ static size_t write_value(uint16_t conn_handle, uint16_t attr_handle,
+     }
+ 
+ #if !SOC_MPI_SUPPORTED
+-    if (s_blufi_rx_queue == NULL) {
++    if (pkt_len == 0) {
+         free(flat_buf);
+-        return BLE_ATT_ERR_INSUFFICIENT_RES;
+-    }
+-
+-    if (pkt_len > 0) {
++    } else if (s_blufi_rx_retired) {
++        btc_blufi_recv_handler(flat_buf, pkt_len);
++        free(flat_buf);
++    } else {
++        if (blufi_rx_worker_start() != 0) {
++            free(flat_buf);
++            return BLE_ATT_ERR_INSUFFICIENT_RES;
++        }
+         blufi_rx_item_t item = {
+             .data = flat_buf,
+             .len = pkt_len,
+@@ -278,8 +312,6 @@ static size_t write_value(uint16_t conn_handle, uint16_t attr_handle,
+             free(flat_buf);
+             return BLE_ATT_ERR_INSUFFICIENT_RES;
+         }
+-    } else {
+-        free(flat_buf);
+     }
+ #else /* SOC_MPI_SUPPORTED */
+     value->buf = os_msys_get(0, 0);
+@@ -412,10 +444,9 @@ int esp_blufi_gatt_svr_init(void)
+     int rc;
+ 
+ #if !SOC_MPI_SUPPORTED
+-    rc = blufi_rx_worker_start();
+-    if (rc != 0) {
+-        return rc;
+-    }
++    /* A new host session may negotiate DH again. The worker starts on the
++     * first write, not here, so AT+BLUFI=1 does not keep an 8 KB stack. */
++    s_blufi_rx_retired = false;
+ #endif
+ 
+     ble_svc_gap_init();
+@@ -423,17 +454,11 @@ int esp_blufi_gatt_svr_init(void)
+ 
+     rc = ble_gatts_count_cfg(gatt_svr_svcs);
+     if (rc != 0) {
+-#if !SOC_MPI_SUPPORTED
+-        blufi_rx_worker_stop();
+-#endif
+         return rc;
+     }
+ 
+     rc = ble_gatts_add_svcs(gatt_svr_svcs);
+     if (rc != 0) {
+-#if !SOC_MPI_SUPPORTED
+-        blufi_rx_worker_stop();
+-#endif
+         return rc;
+     }
+ 
+@@ -473,6 +498,11 @@ esp_blufi_gap_event(struct ble_gap_event *event, void *arg)
+ 
+             blufi_env.is_connected = true;
+             blufi_env.recv_seq = blufi_env.send_seq = 0;
++#if !SOC_MPI_SUPPORTED
++            /* The previous link may have dropped the DH worker after the AES key.
++             * This link may run that exchange again. */
++            s_blufi_rx_retired = false;
++#endif
+             btc_msg_t msg;
+             esp_blufi_cb_param_t param;
+             msg.sig = BTC_SIG_API_CB;
+-- 
+2.34.1
+
