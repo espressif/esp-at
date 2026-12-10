@@ -228,7 +228,7 @@ HTTP 客户端 POST 请求方法（适用于 POST 少量数据）
 
    - 你输入的 SSID 和密码可能跟上述命令中的不同。请使用你的路由器的 SSID 和密码。
 
-#. 发送一个 HTTP POST 请求。设置 ``opt`` 为 ``3`` （POST 方法），``url`` 为 ``http://httpbin.org/post``，``content-type`` 为 ``1`` （application/json），``transport_type`` 为 ``1`` (HTTP_TRANSPORT_OVER_TCP)。
+#. 发送一个 HTTP POST 请求。设置 ``opt`` 为 ``3`` （POST 方法），``url`` 为 ``http://httpbin.org/post``，``content-type`` 为 ``1`` (application/json)，``transport_type`` 为 ``1`` (HTTP_TRANSPORT_OVER_TCP)。
 
    命令：
 

@@ -528,8 +528,10 @@ def check_punctuation_usage(file_path):
 
                     if depth == 0:
                         content = line[pos + 1:end_pos - 1]
-                        # If the content is entirely ASCII/digits, English parentheses should be used
-                        if re.match(r'^[0-9A-Za-z\s\-_\.]+$', content):
+                        # ASCII-only content (letters, digits, spaces, and - _ . /) should use
+                        # English parentheses. '/' is included so forms such as WPA2/WPA3 are
+                        # not treated as mixed-language content.
+                        if re.match(r'^[0-9A-Za-z\s\-_\./]+$', content):
                             errors.append((
                                 line_num,
                                 line.rstrip(),
