@@ -168,11 +168,13 @@ Users could choose one of the following methods to improve throughput performanc
 
 **2. Enlarge UART buffer size**
 
-  Copy the following code snippet and replace the `uart_driver_install()` line of :project_file:`at_uart_task.c <main/interface/uart/at_uart_task.c>` file.
+  Append the following configurations to the tail of :project_file:`module_config/module_{IDF_TARGET_PATH_NAME}_default/sdkconfig.defaults` file (or configure them under ``Component config`` > ``AT`` > ``communicate method for AT command`` > ``AT uart settings`` in ``./build.py menuconfig``).
 
   ::
 
-    uart_driver_install(g_at_cmd_port, 1024 * 16, 1024 * 16, 100, &s_at_uart_queue, 0);
+    CONFIG_AT_UART_TX_BUFFER_SIZE=16384
+    CONFIG_AT_UART_RX_BUFFER_SIZE=16384
+    CONFIG_AT_UART_QUEUE_SIZE=100
 
 **3. Delete, Build, Flash, Run**
 
@@ -279,25 +281,31 @@ The data stream of throughput is similar to water flow. In order to improve thro
 
 2.1 Enlarge UART buffer size
 
-  Copy the following code snippet and replace the `uart_driver_install()` line of :project_file:`at_uart_task.c <main/interface/uart/at_uart_task.c>` file.
+  Append the following configurations to the tail of :project_file:`module_config/module_{IDF_TARGET_PATH_NAME}_default/sdkconfig.defaults` file (or configure them under ``Component config`` > ``AT`` > ``communicate method for AT command`` > ``AT uart settings`` in ``./build.py menuconfig``).
 
-  - Improve UART TX throughput
-
-    ::
-
-      uart_driver_install(g_at_cmd_port, 1024 * 16, 8192, 100, &s_at_uart_queue, 0);
-
-  - Improve UART RX throughput
+  - Improve S1 throughput (ESP-AT TX direction: enlarge the UART RX buffer)
 
     ::
 
-        uart_driver_install(g_at_cmd_port, 2048, 1024 * 16, 100, &s_at_uart_queue, 0);
+      CONFIG_AT_UART_TX_BUFFER_SIZE=8192
+      CONFIG_AT_UART_RX_BUFFER_SIZE=16384
+      CONFIG_AT_UART_QUEUE_SIZE=100
 
-  - Improve UART TX and RX throughput
+  - Improve R1 throughput (ESP-AT RX direction: enlarge the UART TX buffer)
 
     ::
 
-      uart_driver_install(g_at_cmd_port, 1024 * 16, 1024 * 16, 100, &s_at_uart_queue, 0);
+      CONFIG_AT_UART_TX_BUFFER_SIZE=16384
+      CONFIG_AT_UART_RX_BUFFER_SIZE=2048
+      CONFIG_AT_UART_QUEUE_SIZE=100
+
+  - Improve S1 and R1 throughput
+
+    ::
+
+      CONFIG_AT_UART_TX_BUFFER_SIZE=16384
+      CONFIG_AT_UART_RX_BUFFER_SIZE=16384
+      CONFIG_AT_UART_QUEUE_SIZE=100
 
 2.2 Increase UART baud rate before entering passthrough mode
 

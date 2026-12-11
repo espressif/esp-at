@@ -41,6 +41,43 @@ if AT_BASE_ON_UART
             default 1536 if IDF_TARGET_ESP32
             default 1024
             range 1024 8192
+
+        config AT_UART_TX_BUFFER_SIZE
+            int "The UART TX ring buffer size for AT port"
+            default 2048 if IDF_TARGET_ESP32C2 || IDF_TARGET_ESP32C61
+            default 8192
+            range 256 65536
+            help
+                Size in bytes of the UART TX ring buffer used by the AT command port.
+                Increase this value for high-throughput scenarios.
+
+        config AT_UART_RX_BUFFER_SIZE
+            int "The UART RX ring buffer size for AT port"
+            default 1024 if IDF_TARGET_ESP32C2 || IDF_TARGET_ESP32C61
+            default 2048
+            range 256 65536
+            help
+                Size in bytes of the UART RX ring buffer used by the AT command port.
+                Increase this value for high-throughput scenarios or large payloads
+                without hardware flow control.
+
+        config AT_UART_QUEUE_SIZE
+            int "The UART event queue size for AT port"
+            default 15 if IDF_TARGET_ESP32C2 || IDF_TARGET_ESP32C61
+            default 30
+            range 1 256
+            help
+                Depth of the UART driver event queue used by the AT command port.
+
+        config AT_UART_RXFIFO_FULL_THRESH
+            int "The UART RX FIFO full interrupt threshold"
+            default 100
+            range 1 126
+            help
+                Number of bytes in the 128-byte UART hardware RX FIFO that triggers an
+                RX FIFO full interrupt. Lowering this value leaves more headroom against
+                RX FIFO overflow at high baud rates without hardware flow control, at the
+                cost of more frequent interrupts.
     endmenu
 
 endif

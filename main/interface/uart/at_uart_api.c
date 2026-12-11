@@ -244,7 +244,7 @@ void at_uart_intr_config(void)
         .intr_enable_mask = UART_RXFIFO_FULL_INT_ENA_M
         | UART_RXFIFO_TOUT_INT_ENA_M
         | UART_RXFIFO_OVF_INT_ENA_M,
-        .rxfifo_full_thresh = 100,
+        .rxfifo_full_thresh = AT_UART_RXFIFO_FULL_THRESH,
         .rx_timeout_thresh = 10,
         .txfifo_empty_intr_thresh = 10
     };
