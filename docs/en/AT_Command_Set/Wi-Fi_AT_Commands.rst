@@ -193,6 +193,7 @@ Note
 ^^^^^
 
 - The configuration changes will be saved in the NVS partition if :ref:`AT+SYSSTORE=1 <cmd-SYSSTORE>`.
+- Setting ``<auto_connect>`` to ``0`` only disables automatic connection to an AP during the mode switch; it does not stop an ongoing Wi-Fi reconnection. To stop reconnecting, send :ref:`AT+CWQAP <cmd-QAP>` first.
 
 .. only:: esp32 or esp32c2 or esp32c3 or esp32c5 or esp32c6 or esp32c61
 
@@ -279,7 +280,8 @@ Example
     Notes
     ^^^^^
 
-    - If :ref:`AT+SYSSTORE=1 <cmd-SYSSTORE>`, the configuration will be saved in the NVS partition
+    - If :ref:`AT+SYSSTORE=1 <cmd-SYSSTORE>`, the configuration will be saved in the NVS partition.
+    - Setting ``<auto_connect>`` to ``0`` only disables automatic connection to an AP during the band mode switch; it does not stop an ongoing Wi-Fi reconnection. To stop reconnecting, send :ref:`AT+CWQAP <cmd-QAP>` first.
 
     .. _cmd-CWBANDWIDTH:
 

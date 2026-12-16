@@ -113,6 +113,10 @@ manufacturing NVS 分区包含多个命名空间，每个命名空间包含若�
 
 - **偏移读取**：你可以使用偏移和长度参数从键中读取部分数据，这对处理大数据块很有用。
 
+- **MD5 校验**：使用 ``operation=3`` （例如 ``AT+SYSMFG=3,"client_ca","client_ca.0"``）可以直接校验已存储的 string（类型 7）或 binary（类型 8）键值，无需读回全部数据。详见 :ref:`读取键值的 MD5 <sysmfg-md5>`。
+
+- **错误码**：开启 :ref:`AT+SYSLOG=1 <cmd-SYSLOG>` 后，当 NVS 或 AT 命令口操作失败时，AT 会在 ``ERROR`` 前返回 ``+ERRNO:<error_code>`` （例如键不存在返回 ``0x1102``，偏移或长度越界返回 ``0x104``）。参数语法错误仅返回 ``ERROR``。详见 :ref:`错误码 <sysmfg-error>`。
+
 - **编译时与运行时**：虽然某些数据（如低功耗蓝牙服务）可以在编译时通过修改源 CSV 文件并重新生成 ``mfg_nvs.bin`` 进行自定义，但 ``AT+SYSMFG`` 命令允许你在运行时更新某些值，无需重新编译。
 
 - **参考资料**：有关非易失性存储 (NVS) 概念和其他 NVS 操作的更多信息，请参考 `ESP-IDF NVS 文档 <https://docs.espressif.com/projects/esp-idf/zh_CN/latest/esp32/api-reference/storage/nvs_flash.html>`_。
@@ -997,6 +1001,24 @@ client_cert、client_key 和 client_ca 命名空间存储用于安全连接的 S
   .. code-block:: none
 
     OK
+
+4. 校验已写入 CA 证书的 MD5（可选）：
+
+  **命令：**
+
+  .. code-block:: none
+
+    AT+SYSMFG=3,"client_ca","client_ca.0"
+
+  **响应：**
+
+  .. code-block:: none
+
+    +SYSMFG:"client_ca","client_ca.0",<ca_length>,<md5>
+
+    OK
+
+  ``<md5>`` 为覆盖整个存储值的 MD5 摘要（32 个小写十六进制字符）。该操作仅支持 string（类型 7）和 binary（类型 8）。
 
 使用证书
 ^^^^^^^^^

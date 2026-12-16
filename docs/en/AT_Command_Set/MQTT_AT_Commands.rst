@@ -603,7 +603,7 @@ Set Command
 
 **Function:**
 
-Subscribe to defined MQTT topics with defined QoS. Multiple topics are available for subscription (up to 10 topics can be subscribed).
+Subscribe to defined MQTT topics with defined QoS. Multiple topics are available for subscription (up to 10 topics are recorded locally for querying and automatic resubscription).
 
 **Command:**
 
@@ -623,12 +623,6 @@ When AT receives MQTT messages of the subscribed topic, it will prompt:
 ::
 
     +MQTTSUBRECV:<LinkID>,<"topic">,<data_length>,data
-
-If the topic has been subscribed before, it will prompt:
-
-::
-
-   ALREADY SUBSCRIBE
 
 Parameters
 ^^^^^^^^^^
@@ -652,6 +646,8 @@ Note
 ^^^^
 
 - ``OK`` is returned after the subscription completes.
+- ESP-AT stores up to 10 subscribed topics in its local table for ``AT+MQTTSUB?`` queries and automatic resubscription after a reconnection. Subscribing to more than 10 topics still sends the request to the broker and delivers ``+MQTTSUBRECV`` messages on the current connection, but topics beyond the first 10 will not appear in ``AT+MQTTSUB?`` and will not be automatically resubscribed after a reconnection.
+- In ``+MQTTSUBRECV:<LinkID>,<"topic">,<data_length>,data``, ``data`` consists of exactly ``<data_length>`` raw bytes (which may contain ``\0``, ``\r``, or ``\n``) followed by ``\r\n``. Parse the header up to the comma after ``<data_length>``, then read ``<data_length>`` bytes directly instead of splitting by ``\r\n``.
 - Due to MTU limitations or traffic policy management on each WAN routing node, a single message sent by the MQTT broker may eventually be split into multiple messages received by the {IDF_TARGET_NAME} device. Therefore, {IDF_TARGET_NAME} may receive multiple ``+MQTTSUBRECV`` messages.
 - If the {IDF_TARGET_NAME} device receives an MQTT message whose length exceeds 1024 bytes (including the MQTT header and MQTT payload), it will also be split into multiple ``+MQTTSUBRECV`` messages. In this case, you can increase the MQTT buffer size as follows to avoid this situation.
 
@@ -682,14 +678,6 @@ Unsubscribe the client from defined topics. This command can be called multiple 
 ::
 
     OK
-
-If the topic has not been subscribed, AT will prompt:
-
-::
-
-  NO UNSUBSCRIBE
-
-  OK
 
 Parameters
 ^^^^^^^^^^
