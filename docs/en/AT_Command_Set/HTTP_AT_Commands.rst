@@ -208,6 +208,7 @@ If the transmission is successful, AT returns:
 
 ::
 
+    [+HTTPCPOST:<size>,<data>]
     SEND OK
 
 Otherwise, it returns:
@@ -222,6 +223,8 @@ Parameters
 - **<length>**: HTTP data length to POST. It must be greater than 0. The maximum length is equal to the system allocable heap size.
 - **<http_req_header_cnt>**: the number of <"http_req_header"> parameters.
 - **<"http_req_header">**: HTTP request header. You can send more than one request header to the server.
+- **<size>**: length of the HTTP response data received in the current chunk. Unit: byte.
+- **<data>**: HTTP response data.
 
 Note
 ^^^^^
@@ -229,6 +232,7 @@ Note
 - If the length of the entire command containing the URL exceeds 256 bytes, please use the :ref:`AT+HTTPURLCFG <cmd-HTTPURLCFG>` command to preset the URL first, and then set the ``<"url">`` parameter of this command to ``""``.
 - the default type of ``content-type`` is ``application/x-www-form-urlencoded`` for this command.
 - To set HTTP request headers, use the :ref:`AT+HTTPCHEAD <cmd-HTTPCHEAD>` command to set them.
+- If the server returns a response body, AT outputs one or more ``+HTTPCPOST:<size>,<data>`` chunks before ``SEND OK``. ``<data>`` is exactly ``<size>`` raw bytes and may contain ``\r`` or ``\n``; read ``<size>`` bytes after the comma instead of splitting on ``\r\n``. The maximum length of each chunk is determined by ``CONFIG_AT_HTTP_RX_BUFFER_SIZE`` (``./build.py menuconfig`` > ``Component config`` > ``AT`` > ``Default HTTP RX buffer size``, default: 2048 bytes).
 - Performance optimization: This command uses short connections. It establishes a new connection for each request (HTTPS requires an SSL handshake). For low latency, it is recommended to use :ref:`AT+CIPSTART <cmd-START>` to establish a persistent connection. Construct HTTP request packets with the MCU and send them via :ref:`AT+CIPSEND <cmd-SEND>`. This avoids repeated handshake overhead.
 - Memory management: This command creates and closes a connection each time, which generates TIME_WAIT state and occupies memory. If the minimum heap space keeps decreasing, you can optimize it in the following ways:
 
@@ -263,6 +267,7 @@ If the transmission is successful, AT returns:
 
 ::
 
+    [+HTTPCPUT:<size>,<data>]
     SEND OK
 
 Otherwise, it returns:
@@ -277,12 +282,15 @@ Parameters
 - **<length>**: HTTP data length to PUT. It must be greater than 0. The maximum length is equal to the system allocable heap size.
 - **<http_req_header_cnt>**: the number of <"http_req_header"> parameters.
 - **<"http_req_header">**: HTTP request header. You can send more than one request header to the server.
+- **<size>**: length of the HTTP response data received in the current chunk. Unit: byte.
+- **<data>**: HTTP response data.
 
 Note
 ^^^^^
 
 - If the length of the entire command containing the URL exceeds 256 bytes, please use the :ref:`AT+HTTPURLCFG <cmd-HTTPURLCFG>` command to preset the URL first, and then set the ``<"url">`` parameter of this command to ``""``.
 - To set HTTP request headers, use the :ref:`AT+HTTPCHEAD <cmd-HTTPCHEAD>` command to set them.
+- If the server returns a response body, AT outputs one or more ``+HTTPCPUT:<size>,<data>`` chunks before ``SEND OK``. ``<data>`` is exactly ``<size>`` raw bytes and may contain ``\r`` or ``\n``; read ``<size>`` bytes after the comma instead of splitting on ``\r\n``. The maximum length of each chunk is determined by ``CONFIG_AT_HTTP_RX_BUFFER_SIZE`` (``./build.py menuconfig`` > ``Component config`` > ``AT`` > ``Default HTTP RX buffer size``, default: 2048 bytes).
 
 .. _cmd-HTTPURLCFG:
 

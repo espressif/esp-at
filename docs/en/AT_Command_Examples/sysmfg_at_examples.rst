@@ -113,6 +113,10 @@ Other Important Notes
 
 - **Offset Reading**: You can read partial data from a key using the offset and length parameters, useful for large data blocks.
 
+- **MD5 Checksum**: Use ``operation=3`` (for example, ``AT+SYSMFG=3,"client_ca","client_ca.0"``) to verify a stored string (type 7) or binary (type 8) value without reading the entire payload back. See :ref:`Read the MD5 of a Value <sysmfg-md5>`.
+
+- **Error Code**: When :ref:`AT+SYSLOG=1 <cmd-SYSLOG>` is enabled, NVS or AT port failures return ``+ERRNO:<error_code>`` before ``ERROR`` (for example, ``0x1102`` when a key is not found or ``0x104`` when offset/length is out of range). Parameter syntax errors return ``ERROR`` only. See :ref:`Error Code <sysmfg-error>`.
+
 - **Compilation vs Runtime**: While some data (like BLE services) can be customized at compile time by modifying the source CSV files and regenerating ``mfg_nvs.bin``, the ``AT+SYSMFG`` command allows you to update certain values at runtime without recompilation.
 
 - **References**: For more information about Non-Volatile Storage (NVS) concepts and other NVS operations, please refer to the `ESP-IDF NVS documentation <https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/storage/nvs_flash.html>`_.
@@ -997,6 +1001,24 @@ Configure Certificates
   .. code-block:: none
 
     OK
+
+4. Verify the written CA certificate MD5 checksum (optional):
+
+  **Command:**
+
+  .. code-block:: none
+
+    AT+SYSMFG=3,"client_ca","client_ca.0"
+
+  **Response:**
+
+  .. code-block:: none
+
+    +SYSMFG:"client_ca","client_ca.0",<ca_length>,<md5>
+
+    OK
+
+  ``<md5>`` is a 32-character lowercase hexadecimal digest covering the full stored value. This operation applies to string (type 7) and binary (type 8) values only.
 
 Use Certificates
 ^^^^^^^^^^^^^^^^^

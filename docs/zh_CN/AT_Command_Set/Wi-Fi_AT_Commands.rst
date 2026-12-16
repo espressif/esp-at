@@ -192,7 +192,8 @@ Wi-Fi AT 命令集
 说明
 ^^^^
 
-- 若 :ref:`AT+SYSSTORE=1 <cmd-SYSSTORE>`，本设置将保存在 NVS 分区
+- 若 :ref:`AT+SYSSTORE=1 <cmd-SYSSTORE>`，本设置将保存在 NVS 分区。
+- 将 ``<auto_connect>`` 设为 ``0`` 仅在切换 Wi-Fi 模式时不触发自动连接 AP，不会中止已在进行中的 Wi-Fi 重连过程。若要停止重连，请先发送 :ref:`AT+CWQAP <cmd-QAP>` 命令。
 
 .. only:: esp32 or esp32c2 or esp32c3 or esp32c5 or esp32c6 or esp32c61
 
@@ -279,7 +280,8 @@ Wi-Fi AT 命令集
     说明
     ^^^^
 
-    - 若 :ref:`AT+SYSSTORE=1 <cmd-SYSSTORE>`，本设置将保存在 NVS 分区
+    - 若 :ref:`AT+SYSSTORE=1 <cmd-SYSSTORE>`，本设置将保存在 NVS 分区。
+    - 将 ``<auto_connect>`` 设为 ``0`` 仅在切换 Wi-Fi 频段模式时不触发自动连接 AP，不会中止已在进行中的 Wi-Fi 重连过程。若要停止重连，请先发送 :ref:`AT+CWQAP <cmd-QAP>` 命令。
 
     .. _cmd-CWBANDWIDTH:
 

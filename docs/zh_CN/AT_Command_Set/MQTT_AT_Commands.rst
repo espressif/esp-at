@@ -603,7 +603,7 @@ MQTT AT 命令集
 
 **功能：**
 
-订阅指定 MQTT topic 的指定 QoS，支持订阅多个 topic（最多支持订阅 10 个 topic）。
+订阅指定 MQTT topic 的指定 QoS，支持订阅多个 topic（本地最多记录 10 个 topic，用于查询及断线重连后自动重新订阅）。
 
 **命令：**
 
@@ -623,12 +623,6 @@ MQTT AT 命令集
 ::
 
     +MQTTSUBRECV:<LinkID>,<"topic">,<data_length>,data
-
-若已订阅过该 topic，则返回：
-
-::
-
-   ALREADY SUBSCRIBE
 
 参数
 ^^^^
@@ -653,6 +647,8 @@ MQTT AT 命令集
 
 - 由于广域网每个路由节点的 MTU 限制或流量策略管理等，MQTT broker 发送的一条消息，最终可能会被分为多个消息发给 {IDF_TARGET_NAME} 设备，因此 {IDF_TARGET_NAME} 可能会收到多条 ``+MQTTSUBRECV`` 消息。
 - ``OK`` 在本次订阅完成后返回。
+- ESP-AT 在本地最多记录 10 个已订阅的 topic，用于 ``AT+MQTTSUB?`` 查询以及断线重连后自动重新订阅。超过 10 个 topic 时，AT 仍会向 broker 发起订阅并在当前连接下上报 ``+MQTTSUBRECV`` 消息，但超出部分不会出现在 ``AT+MQTTSUB?`` 结果中，也不会在断线重连后自动重新订阅。
+- 在 ``+MQTTSUBRECV:<LinkID>,<"topic">,<data_length>,data`` 中，``data`` 为长度严格等于 ``<data_length>`` 的原始字节数据（可能包含 ``\0``、``\r`` 或 ``\n``），末尾紧跟 ``\r\n``。主机端应解析到 ``<data_length>`` 后的逗号后按 ``<data_length>`` 精确读取原始字节，而不要按 ``\r\n`` 切行。
 - 若 {IDF_TARGET_NAME} 设备收到一条 MQTT 消息，且消息长度超过 1024 字节（包括 MQTT 报头和 MQTT 有效载荷），也会被分为多条 ``+MQTTSUBRECV`` 消息。此时，你可以通过下面方式增加 MQTT 缓冲区来避免此情况。
 
   - ``./build.py menuconfig`` > ``Component config`` > ``ESP-MQTT Configurations`` > ``MQTT Using custom configurations``
@@ -682,14 +678,6 @@ MQTT AT 命令集
 ::
 
     OK
-
-若未订阅过该 topic，则返回：
-
-::
-
-  NO UNSUBSCRIBE
-
-  OK
 
 参数
 ^^^^
