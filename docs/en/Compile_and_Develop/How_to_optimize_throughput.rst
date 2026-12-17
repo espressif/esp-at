@@ -323,7 +323,7 @@ The data stream of throughput is similar to water flow. In order to improve thro
     .. list::
 
       :esp32 or esp32c5 or esp32c6 or esp32c61: - SDIO: :doc:`SDIO AT Guide </Compile_and_Develop/How_to_implement_SDIO_AT>`
-      :esp32c2 or esp32c3 or esp32c5 or esp32c6 or esp32c61: - SPI: :doc:`SPI AT Guide </Compile_and_Develop/How_to_implement_SPI_AT>`
+      :esp32c2 or esp32c3 or esp32c5 or esp32c6: - SPI: :doc:`SPI AT Guide </Compile_and_Develop/How_to_implement_SPI_AT>`
       - Socket: :project_file:`Socket AT Guide <main/interface/socket/README.md>`
 
 **3. S2, R2, R3, S3 throughput optimization**
