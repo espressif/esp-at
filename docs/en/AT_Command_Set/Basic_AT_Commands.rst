@@ -2347,6 +2347,7 @@ Note
   :esp32 or esp32c3: - :ref:`AT+BLESCANRSPDATA <cmd-BSCANR>`
   :esp32 or esp32c3: - :ref:`AT+BLESCANPARAM <cmd-BSCANP>`
   :esp32: - :ref:`AT+BTSCANMODE <cmd-BTSCANMODE>`
+  :not esp32s2: - :ref:`AT+BLEOTANAME <cmd-BLEOTANAME>`
 
 Examples
 ^^^^^^^^

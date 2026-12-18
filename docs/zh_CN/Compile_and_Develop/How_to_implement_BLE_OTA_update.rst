@@ -6,7 +6,7 @@
 本文档介绍 ESP-AT 中 Bluetooth LE OTA 升级，分为两部分：
 
 - :ref:`ble-ota-usage`：如何通过 AT 命令和示例 APP 完成升级。
-- :ref:`ble-ota-principle`：GATT 服务、对端操作顺序、命令包与固件包格式等协议说明，供自行实现 APP 或主机端时参考。
+- :ref:`ble-ota-principle`：广播数据、GATT 服务、对端操作顺序、命令包与固件包格式等协议说明，供自行实现 APP 或主机端时参考。
 
 ESP-AT Bluetooth LE OTA 基于乐鑫 BLE OTA 方案。使用 :ref:`AT+BLEOTA <cmd-BLEOTA>` 初始化 Bluetooth LE OTA 后，设备会开启广播，等待对端 APP 连接，通过 Bluetooth LE 接收固件，校验通过后自动重启。
 
@@ -35,19 +35,30 @@ Bluetooth LE OTA 无需 Wi-Fi 网络即可升级固件。手机或主机 APP 通
 准备工作
 ^^^^^^^^^
 
-.. important::
+.. only:: esp32c2
 
-   默认 AT 固件未使能 Bluetooth LE OTA。如需使用该功能，请自行 :doc:`编译 ESP-AT 工程 <How_to_clone_project_and_compile_it>`，在配置工程时完成以下两项，然后重新编译并烧录固件：
+   .. important::
 
-   1. 启用 ``Component config`` > ``AT`` > ``AT ble ota command support``
-   2. 同步调整 MTU，建议设置为 ``512``：``Component config`` > ``Bluetooth`` > ``NimBLE Options`` > ``Preferred MTU size in octets``
+      默认固件中，只有 ESP32C2-2MB-BLE 和 ESP32C2-2MB-BLE-G2 固件使能了 Bluetooth LE OTA。其他固件如需使用该功能，请自行 :doc:`编译 ESP-AT 工程 <How_to_clone_project_and_compile_it>`，在配置工程时完成以下两项，然后重新编译并烧录固件：
+
+      1. 启用 ``Component config`` > ``AT`` > ``AT ble ota command support``
+      2. 设置 MTU，建议值为 ``247`` 或 ``491``。
+
+.. only:: not esp32c2
+
+   .. important::
+
+      默认 AT 固件未使能 Bluetooth LE OTA。如需使用该功能，请自行 :doc:`编译 ESP-AT 工程 <How_to_clone_project_and_compile_it>`，在配置工程时完成以下两项，然后重新编译并烧录固件：
+
+      1. 启用 ``Component config`` > ``AT`` > ``AT ble ota command support``
+      2. 设置 MTU，建议值为 ``247`` 或 ``491``。
 
 使用 ESP-AT 进行 Bluetooth LE OTA
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 请按以下步骤完成一次典型的 Bluetooth LE OTA 升级。完整命令说明请参考 :ref:`AT+BLEOTANAME <cmd-BLEOTANAME>` 和 :ref:`AT+BLEOTA <cmd-BLEOTA>`。
 
-1. （可选）设置 Bluetooth LE OTA 设备名称。最大长度为 29 字节，默认名称为 ``ESP-C919``。
+1. （可选）设置 Bluetooth LE OTA 设备名称。最大长度为 26 字节，默认名称为 ``ESP-C919``。
 
    命令：
 
@@ -113,7 +124,19 @@ Bluetooth LE OTA 无需 Wi-Fi 网络即可升级固件。手机或主机 APP 通
 Bluetooth LE OTA 原理
 ---------------------
 
-本节说明 Bluetooth LE OTA 的 GATT 服务、对端操作顺序以及数据包格式，供自行实现对端 APP 时参考。
+本节说明 Bluetooth LE OTA 的广播数据、GATT 服务、对端操作顺序以及数据包格式，供自行实现对端 APP 时参考。
+
+广播数据
+^^^^^^^^^
+
+执行 ``AT+BLEOTA=1`` 开启广播后，设备的广播信息分布在主广播包和扫描响应包中：
+
+- **主广播包 (ADV_DATA)**：包含 Flags 以及 Bluetooth LE OTA 设备名称（最大 26 字节，默认 ``ESP-C919``）。
+- **扫描响应包 (SCAN_RSP)**：包含 OTA 服务 UUID（``0x8018``）和厂商自定义数据 (Manufacturer Specific Data)。
+
+.. note::
+
+   若对端 APP 或主机端需要按 OTA 服务 UUID（``0x8018``）或厂商自定义数据发现或过滤设备，请使用 **主动扫描** 以获取扫描响应包数据。
 
 服务定义
 ^^^^^^^^^

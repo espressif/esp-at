@@ -2347,6 +2347,7 @@ AT 错误代码是一个 32 位十六进制数值，定义如下：
   :esp32 or esp32c3: - :ref:`AT+BLESCANRSPDATA <cmd-BSCANR>`
   :esp32 or esp32c3: - :ref:`AT+BLESCANPARAM <cmd-BSCANP>`
   :esp32: - :ref:`AT+BTSCANMODE <cmd-BTSCANMODE>`
+  :not esp32s2: - :ref:`AT+BLEOTANAME <cmd-BLEOTANAME>`
 
 示例
 ^^^^

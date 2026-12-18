@@ -6,7 +6,7 @@ How to Implement Bluetooth LE OTA Upgrade
 This document introduces Bluetooth LE OTA upgrade in ESP-AT and is organized into two parts:
 
 - :ref:`ble-ota-usage-en`: How to complete an upgrade with AT commands and the sample APP.
-- :ref:`ble-ota-principle-en`: GATT services, peer-device operation sequence, and command or firmware packet formats for implementing your own APP or host.
+- :ref:`ble-ota-principle-en`: Advertising data, GATT services, peer-device operation sequence, and command or firmware packet formats for implementing your own APP or host.
 
 ESP-AT Bluetooth LE OTA is based on the Espressif BLE OTA solution. After you initialize Bluetooth LE OTA with :ref:`AT+BLEOTA <cmd-BLEOTA>`, the device starts advertising, waits for the peer APP to connect, receives the firmware over Bluetooth LE, verifies it, and then restarts automatically.
 
@@ -35,19 +35,30 @@ For network-based OTA, please refer to :doc:`How_to_implement_OTA_update`.
 Preparation
 ^^^^^^^^^^^
 
-.. important::
+.. only:: esp32c2
 
-   The default AT firmware does not enable Bluetooth LE OTA. To use this feature, :doc:`compile the ESP-AT project <How_to_clone_project_and_compile_it>` yourself, complete the following two configuration items, then rebuild and flash the firmware:
+   .. important::
 
-   1. Enable ``Component config`` > ``AT`` > ``AT ble ota command support``
-   2. Update the MTU at the same time. The recommended value is ``512``: ``Component config`` > ``Bluetooth`` > ``NimBLE Options`` > ``Preferred MTU size in octets``
+      Only the default ESP32C2-2MB-BLE and ESP32C2-2MB-BLE-G2 firmware enable Bluetooth LE OTA. For other firmware, :doc:`compile the ESP-AT project <How_to_clone_project_and_compile_it>` yourself, complete the following two configuration items, then rebuild and flash the firmware:
+
+      1. Enable ``Component config`` > ``AT`` > ``AT ble ota command support``
+      2. Set the MTU. The recommended value is ``247`` or ``491``.
+
+.. only:: not esp32c2
+
+   .. important::
+
+      The default AT firmware does not enable Bluetooth LE OTA. To use this feature, :doc:`compile the ESP-AT project <How_to_clone_project_and_compile_it>` yourself, complete the following two configuration items, then rebuild and flash the firmware:
+
+      1. Enable ``Component config`` > ``AT`` > ``AT ble ota command support``
+      2. Set the MTU. The recommended value is ``247`` or ``491``.
 
 Use Bluetooth LE OTA with ESP-AT
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Follow the steps below for a typical Bluetooth LE OTA upgrade. For full command details, please refer to :ref:`AT+BLEOTANAME <cmd-BLEOTANAME>` and :ref:`AT+BLEOTA <cmd-BLEOTA>`.
 
-1. (Optional) Set the Bluetooth LE OTA device name. The maximum length is 29 bytes. The default name is ``ESP-C919``.
+1. (Optional) Set the Bluetooth LE OTA device name. The maximum length is 26 bytes. The default name is ``ESP-C919``.
 
    Command:
 
@@ -113,7 +124,19 @@ If you need to implement your own phone APP or host, continue with :ref:`ble-ota
 Bluetooth LE OTA Principle
 --------------------------
 
-This section describes the GATT services, peer-device operation sequence, and packet formats of Bluetooth LE OTA for implementing your own peer APP.
+This section describes the advertising data, GATT services, peer-device operation sequence, and packet formats of Bluetooth LE OTA for implementing your own peer APP.
+
+Advertising Data
+^^^^^^^^^^^^^^^^
+
+After ``AT+BLEOTA=1`` is executed, the device distributes its advertising information across the primary advertising packet and the scan response packet:
+
+- **Advertising Data (ADV_DATA)**: contains the flags and the Bluetooth LE OTA device name (up to 26 bytes, default ``ESP-C919``).
+- **Scan Response Data (SCAN_RSP)**: contains the OTA service UUID (``0x8018``) and manufacturer-specific data.
+
+.. note::
+
+   If your peer APP or host discovers or filters devices by the OTA service UUID (``0x8018``) or manufacturer-specific data, use **active scanning** to obtain the scan response data.
 
 Service Definition
 ^^^^^^^^^^^^^^^^^^
