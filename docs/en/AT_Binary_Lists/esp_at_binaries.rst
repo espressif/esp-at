@@ -71,7 +71,8 @@ Introduction
 
   **Released version:**
 
-  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-WROOM-32&version=v4.2.0.0>`__ (Recommended)
+  - `v5.1.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-WROOM-32&version=v5.1.0.0>`__ (Recommended)
+  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-WROOM-32&version=v4.2.0.0>`__
 
   - v4.1.1.0 `ESP32-WROOM-32-AT-V4.1.1.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32/ESP32-WROOM-32/ESP32-WROOM-32-AT-V4.1.1.0.zip>`__
   - v4.1.0.0 `ESP32-WROOM-32-AT-V4.1.0.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32/ESP32-WROOM-32/ESP32-WROOM-32-AT-V4.1.0.0.zip>`__
@@ -100,7 +101,8 @@ Introduction
 
   **Released version:**
 
-  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-MINI-1&version=v4.2.0.0>`__ (Recommended)
+  - `v5.1.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-MINI-1&version=v5.1.0.0>`__ (Recommended)
+  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-MINI-1&version=v4.2.0.0>`__
 
   - v4.1.1.0 `ESP32-MINI-1-AT-V4.1.1.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32/ESP32-MINI-1/ESP32-MINI-1-AT-V4.1.1.0.zip>`__
   - v4.1.0.0 `ESP32-MINI-1-AT-V4.1.0.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32/ESP32-MINI-1/ESP32-MINI-1-AT-V4.1.0.0.zip>`__
@@ -137,7 +139,8 @@ Introduction
 
   **Released version:**
 
-  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-PICO-D4&version=v4.2.0.0>`__ (Recommended)
+  - `v5.1.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-PICO-D4&version=v5.1.0.0>`__ (Recommended)
+  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-PICO-D4&version=v4.2.0.0>`__
 
   - v4.1.1.0 `ESP32-PICO-D4-AT-V4.1.1.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32/ESP32-PICO-D4/ESP32-PICO-D4-AT-V4.1.1.0.zip>`__
   - v4.1.0.0 `ESP32-PICO-D4-AT-V4.1.0.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32/ESP32-PICO-D4/ESP32-PICO-D4-AT-V4.1.0.0.zip>`__
@@ -161,7 +164,8 @@ Introduction
 
   **Released version:**
 
-  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-SOLO&version=v4.2.0.0>`__ (Recommended)
+  - `v5.1.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-SOLO&version=v5.1.0.0>`__ (Recommended)
+  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-SOLO&version=v4.2.0.0>`__
 
   - v4.1.1.0 `ESP32-SOLO-AT-V4.1.1.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32/ESP32-SOLO/ESP32-SOLO-AT-V4.1.1.0.zip>`__
   - v4.1.0.0 `ESP32-SOLO-AT-V4.1.0.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32/ESP32-SOLO/ESP32-SOLO-AT-V4.1.0.0.zip>`__
@@ -203,7 +207,8 @@ Introduction
 
   **Released version:**
 
-  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-C2-4mb-g2&version=v4.2.0.0>`__ (Recommended)
+  - `v5.1.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-C2-4mb-g2&version=v5.1.0.0>`__ (Recommended)
+  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-C2-4mb-g2&version=v4.2.0.0>`__
 
   - v4.1.1.0 `ESP32-C2-4MB-G2-AT-V4.1.1.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32c2/ESP32-C2-4MB-G2-AT-V4.1.1.0.zip>`__
   - v4.1.0.0 `ESP32-C2-4MB-G2-AT-V4.1.0.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32c2/ESP32-C2-4MB-G2-AT-V4.1.0.0.zip>`__
@@ -223,7 +228,8 @@ Introduction
 
   **Released version:**
 
-  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-C2-2mb&version=v4.2.0.0>`__ (Recommended)
+  - `v5.1.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-C2-2mb&version=v5.1.0.0>`__ (Recommended)
+  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-C2-2mb&version=v4.2.0.0>`__
 
   - v4.1.1.0 `ESP32-C2-2MB-AT-V4.1.1.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32c2/ESP32-C2-2MB-AT-V4.1.1.0.zip>`__
   - v4.1.0.0 `ESP32-C2-2MB-AT-V4.1.0.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32c2/ESP32-C2-2MB-AT-V4.1.0.0.zip>`__
@@ -251,7 +257,8 @@ Introduction
 
   **Released version:**
 
-  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-C2-4mb&version=v4.2.0.0>`__ (Recommended)
+  - `v5.1.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-C2-4mb&version=v5.1.0.0>`__ (Recommended)
+  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-C2-4mb&version=v4.2.0.0>`__
 
   - v4.1.1.0 `ESP32-C2-4MB-AT-V4.1.1.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32c2/ESP32-C2-4MB-AT-V4.1.1.0.zip>`__
   - v4.1.0.0 `ESP32-C2-4MB-AT-V4.1.0.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32c2/ESP32-C2-4MB-AT-V4.1.0.0.zip>`__
@@ -280,7 +287,8 @@ Introduction
 
   **Released version:**
 
-  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-C3-MINI-1&version=v4.2.0.0>`__ (Recommended)
+  - `v5.1.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-C3-MINI-1&version=v5.1.0.0>`__ (Recommended)
+  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-C3-MINI-1&version=v4.2.0.0>`__
 
   - v4.1.1.0 `ESP32-C3-MINI-1-AT-V4.1.1.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32c3/ESP32-C3-MINI-1-AT-V4.1.1.0.zip>`__
   - v4.1.0.0 `ESP32-C3-MINI-1-AT-V4.1.0.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32c3/ESP32-C3-MINI-1-AT-V4.1.0.0.zip>`__
@@ -311,7 +319,8 @@ Introduction
 
   **Released version:**
 
-  - `v5.0.1.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type={IDF_TARGET_NAME}-4mb&version=v5.0.1.0>`__ (Recommended)
+  - `v5.1.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type={IDF_TARGET_NAME}-4mb&version=v5.1.0.0>`__ (Recommended)
+  - `v5.0.1.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type={IDF_TARGET_NAME}-4mb&version=v5.0.1.0>`__
   - `v5.0.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type={IDF_TARGET_NAME}-4mb&version=v5.0.0.0>`__
 
   .. _at-release-subscription:
@@ -330,7 +339,8 @@ Introduction
 
   **Released version:**
 
-  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-C6-4mb&version=v4.2.0.0>`__ (Recommended)
+  - `v5.1.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-C6-4mb&version=v5.1.0.0>`__ (Recommended)
+  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-C6-4mb&version=v4.2.0.0>`__
 
   - v4.1.1.0 `ESP32-C6-4MB-AT-V4.1.1.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32c6/ESP32-C6-4MB-AT-V4.1.1.0.zip>`__
   - v4.1.0.0 `ESP32-C6-4MB-AT-V4.1.0.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32c6/ESP32-C6-4MB-AT-V4.1.0.0.zip>`__
@@ -352,7 +362,8 @@ Introduction
 
   **Released version:**
 
-  - `v5.0.1.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type={IDF_TARGET_NAME}-4mb&version=v5.0.1.0>`__ (Recommended)
+  - `v5.1.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type={IDF_TARGET_NAME}-4mb&version=v5.1.0.0>`__ (Recommended)
+  - `v5.0.1.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type={IDF_TARGET_NAME}-4mb&version=v5.0.1.0>`__
   - `v5.0.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type={IDF_TARGET_NAME}-4mb&version=v5.0.0.0>`__
 
   .. _at-release-subscription:
@@ -371,7 +382,8 @@ Introduction
 
   **Released version:**
 
-  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-S2-MINI&version=v4.2.0.0>`__ (Recommended)
+  - `v5.1.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-S2-MINI&version=v5.1.0.0>`__ (Recommended)
+  - `v4.2.0.0 <https://www.espressif.com/en/contact-us/at-firmware-application?chip={IDF_TARGET_NAME}&type=ESP32-S2-MINI&version=v4.2.0.0>`__
 
   - v4.1.1.0 `ESP32-S2-MINI-AT-V4.1.1.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32s2/ESP32-S2-MINI/ESP32-S2-MINI-AT-V4.1.1.0.zip>`__
   - v3.4.0.0 `ESP32-S2-MINI-AT-V3.4.0.0.zip <https://dl.espressif.com/esp-at/firmwares/esp32s2/ESP32-S2-MINI/ESP32-S2-MINI-AT-V3.4.0.0.zip>`__
