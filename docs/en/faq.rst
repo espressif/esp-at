@@ -412,8 +412,8 @@ By default, the maximum number of TCP segment retransmissions is 6 (range: [3-12
 
 .. list::
 
-  :esp32 or esp32c5: - {IDF_TARGET_NAME} can transmit AT commands through UART and SDIO
-  :esp32c2 or esp32c3 or esp32c5 or esp32c6 or esp32c61: - {IDF_TARGET_NAME} can transmit AT commands through UART and SPI
+  :esp32 or esp32c5 or esp32c61: - {IDF_TARGET_NAME} can transmit AT commands through UART and SDIO
+  :esp32c2 or esp32c3 or esp32c5 or esp32c6: - {IDF_TARGET_NAME} can transmit AT commands through UART and SPI
   - The default firmware uses UART for transmission. If you need SDIO or SPI interface, configure it when compiling the ESP-AT project yourself. See :doc:`Compile_and_Develop/index` for details
   - Reference documents: :project_file:`AT through SDIO <main/interface/sdio/README.md>`, :project_file:`AT through SPI <main/interface/spi/README.md>`, :project_file:`AT through socket <main/interface/socket/README.md>`
 

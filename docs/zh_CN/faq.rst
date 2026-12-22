@@ -412,8 +412,8 @@ AT 当前不支持 ESP-WIFI-MESH。
 
 .. list::
 
-  :esp32 or esp32c5: - {IDF_TARGET_NAME} 支持 UART、SDIO 接口通信
-  :esp32c2 or esp32c3 or esp32c5 or esp32c6 or esp32c61: - {IDF_TARGET_NAME} 支持 UART、SPI 接口通信
+  :esp32 or esp32c5 or esp32c61: - {IDF_TARGET_NAME} 支持 UART、SDIO 接口通信
+  :esp32c2 or esp32c3 or esp32c5 or esp32c6: - {IDF_TARGET_NAME} 支持 UART、SPI 接口通信
   - AT 默认固件使用 UART 接口。如需使用 SDIO 或 SPI 接口，需基于 ESP-AT 配置编译，详情见 :doc:`编译和开发 <Compile_and_Develop/index>`
   - 参考文档：:project_file:`使用 AT SDIO 接口 <main/interface/sdio/README.md>`，:project_file:`使用 AT SPI 接口 <main/interface/spi/README.md>`，:project_file:`使用 AT 套接字接口 <main/interface/socket/README.md>`
 
