@@ -24,12 +24,14 @@
 #include "freertos/FreeRTOS.h"
 
 /*
- * Optional-component headers are pulled in only when the matching AT command
- * feature is enabled, so that builds without those components are not forced
- * to depend on esp_http_client / esp_websocket_client.
- *
- * The TCP/IP helpers other than esp_at_write_data_to_link_id are always
- * declared, so the lwIP socket headers they use are included unconditionally.
+ * Optional-component headers are pulled in only when needed by the declared
+ * APIs. esp_wifi.h stays behind CONFIG_AT_WIFI_COMMAND_SUPPORT because all
+ * Wi-Fi helpers require the AT Wi-Fi command set. esp_websocket_client.h
+ * stays behind CONFIG_WS_TRANSPORT because the managed esp_websocket_client
+ * component registers an empty component without include dirs when WebSocket
+ * transport is disabled. The lwIP and esp_http_client headers are included
+ * unconditionally because the stateless TCP/IP and HTTP helpers are always
+ * declared.
  */
 
 #ifdef CONFIG_AT_WIFI_COMMAND_SUPPORT
@@ -39,12 +41,9 @@
 #include <sys/socket.h>
 #include "lwip/ip_addr.h"
 #include "lwip/netdb.h"
-
-#if defined(CONFIG_AT_HTTP_COMMAND_SUPPORT) || defined(CONFIG_AT_OTA_SUPPORT) || defined(CONFIG_AT_USER_COMMAND_SUPPORT)
 #include "esp_http_client.h"
-#endif
 
-#ifdef CONFIG_AT_WS_COMMAND_SUPPORT
+#ifdef CONFIG_WS_TRANSPORT
 #include "esp_websocket_client.h"
 #endif
 
@@ -679,7 +678,8 @@ void esp_at_wifi_reconnect_stop(void) __asm__("at_wifi_reconnect_stop");
  * If a reconnect sequence is in progress, it is suspended for the duration
  * of the scan and then automatically resumed on completion.
  *
- * @param config  Scan configuration, or NULL for a default full passive scan.
+ * @param config  Scan configuration, or NULL for the default scan settings
+ *                (same as esp_wifi_scan_start(), which uses active scan).
  * @param block   true to block until the scan completes.
  * @return ESP_OK on success, or a Wi-Fi stack error code.
  */
@@ -691,8 +691,6 @@ __asm__("at_wifi_scan_start");
 /* ============================================================================
  *                                 Ethernet
  * ========================================================================== */
-
-#ifdef CONFIG_AT_ETHERNET_SUPPORT
 
 /**
  * @brief Ethernet station link state.
@@ -723,8 +721,6 @@ esp_at_eth_sta_state_t esp_at_eth_get_sta_state(void);
  * @param state  New Ethernet station state.
  */
 void esp_at_eth_set_sta_state(esp_at_eth_sta_state_t state);
-
-#endif /* CONFIG_AT_ETHERNET_SUPPORT */
 
 /* ============================================================================
  *                                   TCP/IP
@@ -769,7 +765,8 @@ typedef enum {
  * @param name        Destination address structure.
  * @param namelen     Size of the address structure.
  * @param timeout_ms  Connection timeout in milliseconds; must be greater than 0.
- * @return 0 on success, or a negative error code.
+ * @return 0 on success; otherwise -1 (from connect()) or a positive esp_err_t
+ *         error code listed above. Check for non-zero rather than < 0.
  */
 int esp_at_connect(int fd, const struct sockaddr *name, socklen_t namelen, int timeout_ms)
 __asm__("at_connect");
@@ -823,6 +820,7 @@ int32_t esp_at_write_data_to_link_id(uint8_t link_id, const void *data, size_t s
  * @param timeout_ms  Resolution timeout in milliseconds.
  * @return
  *   - ESP_OK             — resolved successfully
+ *   - ESP_FAIL           — DNS resolution failed when @p timeout_ms == 0
  *   - ESP_ERR_NOT_FOUND  — hostname not found
  *   - ESP_ERR_TIMEOUT    — resolution timed out
  *   - ESP_ERR_NO_MEM     — memory allocation failed
@@ -836,16 +834,21 @@ __asm__("at_hostname_to_ipaddr");
  * @brief Resolve a hostname to a linked list of addrinfo structures.
  *
  * Returns detailed address information and supports multiple resolved addresses
- * for a single hostname. The caller is responsible for freeing @p res with
- * freeaddrinfo().
+ * for a single hostname. If @p hostname is an IPv4/IPv6 address literal string,
+ * the parsed address is written to @p target_addr and @p res is not populated
+ * (initialize @c *res to NULL before calling and check it afterwards). If
+ * @p hostname is a domain name, the resolved list is written to @p res (which
+ * the caller must free with freeaddrinfo()) and @p target_addr remains zeroed.
  *
- * @note @p hostname may also be an IPv4/IPv6 address literal string. The timeout and
- * heap-usage behavior is the same as esp_at_hostname_to_ipaddr().
+ * @note The timeout and heap-usage behavior is the same as
+ *       esp_at_hostname_to_ipaddr().
  *
  * @param hostname    NUL-terminated hostname or IPv4/IPv6 address string.
  * @param ip_proto    Address family preference.
- * @param target_addr Output: first resolved IP address (may be NULL).
- * @param res         Output: head of the resolved addrinfo linked list.
+ * @param target_addr Output: zeroed on entry; receives the parsed IP address
+ *                    when @p hostname is an IP literal. Must not be NULL.
+ * @param res         Output: head of the resolved addrinfo linked list when
+ *                    @p hostname is resolved via DNS.
  * @param timeout_ms  Resolution timeout in milliseconds.
  * @return Same error codes as esp_at_hostname_to_ipaddr().
  */
@@ -857,8 +860,6 @@ __asm__("at_hostname_to_addrinfo");
 /* ============================================================================
  *                                HTTP Client
  * ========================================================================== */
-
-#if defined(CONFIG_AT_HTTP_COMMAND_SUPPORT) || defined(CONFIG_AT_OTA_SUPPORT) || defined(CONFIG_AT_USER_COMMAND_SUPPORT)
 
 /**
  * @brief Report the detailed error context of an HTTP_EVENT_ERROR event.
@@ -872,12 +873,11 @@ __asm__("at_hostname_to_addrinfo");
  * An HTTP event callback should keep returning ESP_OK unless it intends to
  * abort the client for another reason.
  *
- * @param evt  HTTP_EVENT_ERROR event. NULL is ignored.
- * @return Last esp-tls error of the HTTP client, or ESP_OK if none was recorded.
+ * @param evt  HTTP_EVENT_ERROR event. Must not be NULL.
+ * @return Last esp-tls error of the HTTP client, ESP_OK if none was recorded,
+ *         or ESP_ERR_INVALID_ARG if @p evt is NULL.
  */
 esp_err_t esp_at_http_handle_error_event(esp_http_client_event_t *evt);
-
-#endif
 
 #ifdef CONFIG_AT_HTTP_COMMAND_SUPPORT
 
@@ -934,6 +934,8 @@ esp_err_t esp_at_http_clear_header(void);
  *                              WebSocket Client
  * ========================================================================== */
 
+#ifdef CONFIG_WS_TRANSPORT
+
 #ifdef CONFIG_AT_WS_COMMAND_SUPPORT
 
 /**
@@ -943,6 +945,8 @@ esp_err_t esp_at_http_clear_header(void);
  * @return WebSocket client handle, or NULL if the link ID is invalid or inactive.
  */
 esp_websocket_client_handle_t esp_at_get_ws_client_handle_by_link_id(uint8_t link_id);
+
+#endif /* CONFIG_AT_WS_COMMAND_SUPPORT */
 
 /**
  * @brief Send data over a WebSocket connection with explicit opcode and FIN flag.
@@ -960,7 +964,7 @@ int esp_at_websocket_client_send_by_opcode_fin(esp_websocket_client_handle_t han
                                                const char *data, int length,
                                                TickType_t timeout);
 
-#endif /* CONFIG_AT_WS_COMMAND_SUPPORT */
+#endif /* CONFIG_WS_TRANSPORT */
 
 /* Deprecated aliases live in esp_at_legacy.h, included automatically via esp_at.h. */
 
