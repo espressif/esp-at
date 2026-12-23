@@ -1,7 +1,7 @@
 本地编译 ESP-AT 工程
 =============================
 
-{IDF_TARGET_COMPILE_MNAME: default="undefined", esp32="WROOM-32", esp32c2="ESP32C2-4MB", esp32c3="MINI-1", esp32c5="ESP32C5-4MB", esp32c6="ESP32C6-4MB", esp32c61="ESP32C6-4MB", esp32s2="MINI"}
+{IDF_TARGET_COMPILE_MNAME: default="undefined", esp32="WROOM-32", esp32c2="ESP32C2-4MB", esp32c3="MINI-1", esp32c5="ESP32C5-4MB", esp32c6="ESP32C6-4MB", esp32c61="ESP32C61-4MB", esp32s2="MINI"}
 {IDF_TARGET_PRODUCT_NAME: default="undefined", esp32="ESP32-WROOM-32D", esp32c2="ESP8684-MINI-1 4MB", esp32c3="ESP32-C3-MINI-1", esp32c5="ESP32-C5-WROOM-1", esp32c6="ESP32-C6-MINI-1", esp32c61="ESP32-C61-WROOM-1", esp32s2="ESP32-S2-MINI"}
 {IDF_TARGET_VER: default="6.1"}
 
@@ -59,21 +59,23 @@
 
 - Linux 或 macOS
 
+  请确保已安装 Git 与 Python 3.11 及以上版本。
+
   ::
 
     cd ~/esp
-    git clone --recursive https://github.com/espressif/esp-at.git
+    git clone https://github.com/espressif/esp-at.git
 
 - Windows
 
-  对于 {IDF_TARGET_NAME} 系列模组，推荐你以管理员权限运行 `ESP-IDF {IDF_TARGET_VER} CMD <https://dl.espressif.com/dl/esp-idf/?idf={IDF_TARGET_VER}>`__。
+  推荐使用 `ESP-IDF 安装管理器 (EIM) <https://dl.espressif.com/dl/eim/>`__ 安装基础工具并打开终端，或者直接安装 Git 与 Python 3.11 及以上版本后，在 PowerShell / CMD 中操作。``build.py`` 会自动为当前工程创建并使用独立的 ESP-IDF v{IDF_TARGET_VER} Python 环境与工具链，兼容现有 EIM 或其他版本的 ESP-IDF 环境（并可复用 ``IDF_TOOLS_PATH`` 工具缓存）。
 
   ::
 
     cd %userprofile%\esp
-    git clone --recursive https://github.com/espressif/esp-at.git
+    git clone https://github.com/espressif/esp-at.git
 
-如果你在中国或无法访问 GitHub 的地区，可以通过以下镜像更快地克隆 ESP-AT：``git clone https://jihulab.com/esp-mirror/espressif/esp-at.git``。
+如果你在中国或无法访问 GitHub 的地区，可以通过以下镜像更快地克隆 ESP-AT：``git clone --filter=blob:none https://git.espressif.com.cn/espressif/esp-at.git``。
 
 ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userprofile%\esp\esp-at``。
 
@@ -121,10 +123,6 @@ ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userpr
 
         ... (more lines of install ESP-IDF prerequisites)
 
-        Ready to install ESP-AT prerequisites..
-
-        ... (more lines of install ESP-IDF prerequisites)
-
         Platform name:
         1. PLATFORM_ESP32
         ...
@@ -163,10 +161,6 @@ ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userpr
 
         ... (more lines of install ESP-IDF prerequisites)
 
-        Ready to install ESP-AT prerequisites..
-
-        ... (more lines of install ESP-IDF prerequisites)
-
         Platform name:
         ...
         3. PLATFORM_ESP32C2
@@ -177,7 +171,7 @@ ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userpr
         ...
         2. ESP32C2-4MB (Firmware description: ...)
         ...
-        choose(range[1,3]):2
+        choose(range[1,7]):2
 
         Enable silence mode to remove some logs and reduce the firmware size?
         0. No
@@ -207,10 +201,6 @@ ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userpr
 
         ... (more lines of install ESP-IDF prerequisites)
 
-        Ready to install ESP-AT prerequisites..
-
-        ... (more lines of install ESP-IDF prerequisites)
-
         Platform name:
         ...
         2. PLATFORM_ESP32C3
@@ -220,7 +210,7 @@ ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userpr
         Module name:
         1. MINI-1 (Firmware description: ...)
         ...
-        choose(range[1,3]):1
+        choose(range[1,2]):1
 
         Enable silence mode to remove some logs and reduce the firmware size?
         0. No
@@ -250,10 +240,6 @@ ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userpr
 
         ... (more lines of install ESP-IDF prerequisites)
 
-        Ready to install ESP-AT prerequisites..
-
-        ... (more lines of install ESP-IDF prerequisites)
-
         Platform name:
         ...
         4. PLATFORM_ESP32C5
@@ -263,7 +249,7 @@ ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userpr
         Module name:
         1. ESP32C5-4MB (Firmware description: ...)
         ...
-        choose(range[1,2]):1
+        choose(range[1,3]):1
 
         Enable silence mode to remove some logs and reduce the firmware size?
         0. No
@@ -291,10 +277,6 @@ ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userpr
 
         $ ./build.py install
         Ready to install ESP-IDF prerequisites..
-
-        ... (more lines of install ESP-IDF prerequisites)
-
-        Ready to install ESP-AT prerequisites..
 
         ... (more lines of install ESP-IDF prerequisites)
 
@@ -337,10 +319,6 @@ ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userpr
 
         ... (more lines of install ESP-IDF prerequisites)
 
-        Ready to install ESP-AT prerequisites..
-
-        ... (more lines of install ESP-IDF prerequisites)
-
         Platform name:
         ...
         6. PLATFORM_ESP32C61
@@ -349,7 +327,8 @@ ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userpr
 
         Module name:
         1. ESP32C61-4MB (Firmware description: ...)
-        choose(range[1,1]):1
+        ...
+        choose(range[1,2]):1
 
         Enable silence mode to remove some logs and reduce the firmware size?
         0. No
@@ -377,10 +356,6 @@ ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userpr
 
         $ ./build.py install
         Ready to install ESP-IDF prerequisites..
-
-        ... (more lines of install ESP-IDF prerequisites)
-
-        Ready to install ESP-AT prerequisites..
 
         ... (more lines of install ESP-IDF prerequisites)
 
@@ -468,6 +443,10 @@ ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userpr
   python build.py build
 
 如果启用了蓝牙功能，固件尺寸会大大增加。请确保它不超过 ota 分区的大小。
+
+.. note::
+
+  如果工程启用了压缩 OTA（例如默认分区中 ``ota_1`` 仅用于存放压缩后的 OTA 固件），编译过程中可能会出现类似 ``Warning: 1/2 app partitions are too small for binary esp-at.bin ... Part 'ota_1' ... (overflow ...)`` 的告警。只要压缩后的固件（``build/custom_ota_binaries/esp-at.bin.xz.packed``）未超过 ``ota_1`` 分区大小，且未压缩固件未超过 ``ota_0`` 分区大小，即可忽略此告警。
 
 编译完成后会在 ``build/factory`` 路径下生成打包好的量产固件。更多信息请参见 :doc:`esp-at_firmware_differences`。
 
