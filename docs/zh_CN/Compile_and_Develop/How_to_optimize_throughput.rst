@@ -168,11 +168,13 @@
 
 **2. 提高 UART 缓冲区大小**
 
-  将下面代码段拷贝并替换 :project_file:`at_uart_task.c <main/interface/uart/at_uart_task.c>` 文件中 `uart_driver_install()` 行。
+  将下面配置追加至 :project_file:`module_config/module_{IDF_TARGET_PATH_NAME}_default/sdkconfig.defaults` 文件最后（或通过 ``./build.py menuconfig`` 在 ``Component config`` > ``AT`` > ``communicate method for AT command`` > ``AT uart settings`` 中配置）。
 
   ::
 
-    uart_driver_install(g_at_cmd_port, 1024 * 16, 1024 * 16, 100, &s_at_uart_queue, 0);
+    CONFIG_AT_UART_TX_BUFFER_SIZE=16384
+    CONFIG_AT_UART_RX_BUFFER_SIZE=16384
+    CONFIG_AT_UART_QUEUE_SIZE=100
 
 **3. 删除默认配置、重新编译固件、烧录运行**
 
@@ -279,25 +281,31 @@
 
 2.1 提高 UART 缓冲区大小
 
-  将下面代码段拷贝并替换 :project_file:`at_uart_task.c <main/interface/uart/at_uart_task.c>` 文件中 `uart_driver_install()` 行。
+  将下面配置追加至 :project_file:`module_config/module_{IDF_TARGET_PATH_NAME}_default/sdkconfig.defaults` 文件最后（或通过 ``./build.py menuconfig`` 在 ``Component config`` > ``AT`` > ``communicate method for AT command`` > ``AT uart settings`` 中配置）。
 
-  - 提高 UART TX 吞吐
-
-    ::
-
-      uart_driver_install(g_at_cmd_port, 1024 * 16, 8192, 100, &s_at_uart_queue, 0);
-
-  - 提高 UART RX 吞吐
+  - 提高 S1 吞吐（ESP-AT 发送方向：增大 UART RX 缓冲区）
 
     ::
 
-      uart_driver_install(g_at_cmd_port, 2048, 1024 * 16, 100, &s_at_uart_queue, 0);
+      CONFIG_AT_UART_TX_BUFFER_SIZE=8192
+      CONFIG_AT_UART_RX_BUFFER_SIZE=16384
+      CONFIG_AT_UART_QUEUE_SIZE=100
 
-  - 提高 UART TX 和 RX 吞吐
+  - 提高 R1 吞吐（ESP-AT 接收方向：增大 UART TX 缓冲区）
 
     ::
 
-      uart_driver_install(g_at_cmd_port, 1024 * 16, 1024 * 16, 100, &s_at_uart_queue, 0);
+      CONFIG_AT_UART_TX_BUFFER_SIZE=16384
+      CONFIG_AT_UART_RX_BUFFER_SIZE=2048
+      CONFIG_AT_UART_QUEUE_SIZE=100
+
+  - 提高 S1 和 R1 吞吐
+
+    ::
+
+      CONFIG_AT_UART_TX_BUFFER_SIZE=16384
+      CONFIG_AT_UART_RX_BUFFER_SIZE=16384
+      CONFIG_AT_UART_QUEUE_SIZE=100
 
 2.2 透传前提高 UART 波特率
 
