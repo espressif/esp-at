@@ -59,21 +59,23 @@ To get ESP-AT, navigate to your installation directory and clone the repository 
 
 - Linux or macOS
 
+  Make sure Git and Python 3.11 or later are installed.
+
   ::
 
     cd ~/esp
-    git clone --recursive https://github.com/espressif/esp-at.git
+    git clone https://github.com/espressif/esp-at.git
 
 - Windows
 
-  For {IDF_TARGET_NAME} series of modules, it is recommended that you run `ESP-IDF {IDF_TARGET_VER} CMD <https://dl.espressif.com/dl/esp-idf/?idf={IDF_TARGET_VER}>`__ as an administrator first.
+  You can use the `ESP-IDF Installation Manager (EIM) <https://dl.espressif.com/dl/eim/>`__ to install the base tools and open a terminal, or install Git and Python 3.11 or later directly and use PowerShell / CMD. ``build.py`` automatically sets up and uses an isolated ESP-IDF v{IDF_TARGET_VER} Python environment and toolchains, remaining compatible with EIM or other installed ESP-IDF versions while reusing any existing ``IDF_TOOLS_PATH`` cache.
 
   ::
 
     cd %userprofile%\esp
-    git clone --recursive https://github.com/espressif/esp-at.git
+    git clone https://github.com/espressif/esp-at.git
 
-If you are in China or regions with restricted GitHub access, ESP-AT may be cloned faster from the following mirror: ``git clone https://jihulab.com/esp-mirror/espressif/esp-at.git``.
+If you are in China or regions with restricted GitHub access, ESP-AT may be cloned faster from the following mirror: ``git clone --filter=blob:none https://git.espressif.com.cn/espressif/esp-at.git``.
 
 ESP-AT will be downloaded into ``~/esp/esp-at`` on Linux or macOS, or ``%userprofile%\esp\esp-at`` on Windows.
 
@@ -121,10 +123,6 @@ Select the following configuration options for your {IDF_TARGET_NAME} if it is y
 
         ... (more lines of install ESP-IDF prerequisites)
 
-        Ready to install ESP-AT prerequisites..
-
-        ... (more lines of install ESP-IDF prerequisites)
-
         Platform name:
         1. PLATFORM_ESP32
         ...
@@ -163,10 +161,6 @@ Select the following configuration options for your {IDF_TARGET_NAME} if it is y
 
         ... (more lines of install ESP-IDF prerequisites)
 
-        Ready to install ESP-AT prerequisites..
-
-        ... (more lines of install ESP-IDF prerequisites)
-
         Platform name:
         ...
         3. PLATFORM_ESP32C2
@@ -177,7 +171,7 @@ Select the following configuration options for your {IDF_TARGET_NAME} if it is y
         ...
         2. ESP32C2-4MB (Firmware description: ...)
         ...
-        choose(range[1,3]):2
+        choose(range[1,7]):2
 
         Enable silence mode to remove some logs and reduce the firmware size?
         0. No
@@ -207,10 +201,6 @@ Select the following configuration options for your {IDF_TARGET_NAME} if it is y
 
         ... (more lines of install ESP-IDF prerequisites)
 
-        Ready to install ESP-AT prerequisites..
-
-        ... (more lines of install ESP-IDF prerequisites)
-
         Platform name:
         ...
         2. PLATFORM_ESP32C3
@@ -220,7 +210,7 @@ Select the following configuration options for your {IDF_TARGET_NAME} if it is y
         Module name:
         1. MINI-1 (Firmware description: ...)
         ...
-        choose(range[1,3]):1
+        choose(range[1,2]):1
 
         Enable silence mode to remove some logs and reduce the firmware size?
         0. No
@@ -250,10 +240,6 @@ Select the following configuration options for your {IDF_TARGET_NAME} if it is y
 
         ... (more lines of install ESP-IDF prerequisites)
 
-        Ready to install ESP-AT prerequisites..
-
-        ... (more lines of install ESP-IDF prerequisites)
-
         Platform name:
         ...
         4. PLATFORM_ESP32C5
@@ -263,7 +249,7 @@ Select the following configuration options for your {IDF_TARGET_NAME} if it is y
         Module name:
         1. ESP32C5-4MB (Firmware description: ...)
         ...
-        choose(range[1,2]):1
+        choose(range[1,3]):1
 
         Enable silence mode to remove some logs and reduce the firmware size?
         0. No
@@ -291,10 +277,6 @@ Select the following configuration options for your {IDF_TARGET_NAME} if it is y
 
         $ ./build.py install
         Ready to install ESP-IDF prerequisites..
-
-        ... (more lines of install ESP-IDF prerequisites)
-
-        Ready to install ESP-AT prerequisites..
 
         ... (more lines of install ESP-IDF prerequisites)
 
@@ -337,10 +319,6 @@ Select the following configuration options for your {IDF_TARGET_NAME} if it is y
 
         ... (more lines of install ESP-IDF prerequisites)
 
-        Ready to install ESP-AT prerequisites..
-
-        ... (more lines of install ESP-IDF prerequisites)
-
         Platform name:
         ...
         6. PLATFORM_ESP32C61
@@ -349,7 +327,8 @@ Select the following configuration options for your {IDF_TARGET_NAME} if it is y
 
         Module name:
         1. ESP32C61-4MB (Firmware description: ...)
-        choose(range[1,1]):1
+        ...
+        choose(range[1,2]):1
 
         Enable silence mode to remove some logs and reduce the firmware size?
         0. No
@@ -377,10 +356,6 @@ Select the following configuration options for your {IDF_TARGET_NAME} if it is y
 
         $ ./build.py install
         Ready to install ESP-IDF prerequisites..
-
-        ... (more lines of install ESP-IDF prerequisites)
-
-        Ready to install ESP-AT prerequisites..
 
         ... (more lines of install ESP-IDF prerequisites)
 
@@ -468,6 +443,10 @@ Build the project by running:
     python build.py build
 
 If Bluetooth feature is enabled, the firmware size will be much larger. Please make sure it does not exceed the OTA partition size.
+
+.. note::
+
+  When compressed OTA is enabled (for example, where ``ota_1`` is sized only for the compressed OTA image), the build may print a warning such as ``Warning: 1/2 app partitions are too small for binary esp-at.bin ... Part 'ota_1' ... (overflow ...)``. As long as the compressed image (``build/custom_ota_binaries/esp-at.bin.xz.packed``) fits in ``ota_1`` and the uncompressed binary fits in ``ota_0``, this warning can be safely ignored.
 
 After compiled, the combined factory bin will be created in ``build/factory``. See :doc:`esp-at_firmware_differences` for more information.
 

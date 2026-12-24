@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 #
 # SPDX-FileCopyrightText: 2024-2026 Espressif Systems (Shanghai) CO LTD
 # SPDX-License-Identifier: Apache-2.0
@@ -11,85 +11,138 @@ import shutil
 
 # color output on windows
 if sys.platform == 'win32':
-    from colorama import init
+    try:
+        from colorama import init as colorama_init
+    except ImportError:
+        colorama_init = None
 
 # preset environment variables
 if sys.platform == 'win32':
-    sys_cmd = 'set'
     sys_delimiter = ';'
 else:
-    sys_cmd = 'export'
     sys_delimiter = ':'
 
 at_targets = ['esp32', 'esp32c2', 'esp32c3', 'esp32c5', 'esp32c6', 'esp32c61', 'esp32s2']
 at_macro_pairs = []
 
+# Variables that may be inherited from EIM or another ESP-IDF shell and conflict with this project
+CONFLICTING_IDF_ENV_VARS = (
+    'IDF_PATH',
+    'IDF_PYTHON_ENV_PATH',
+    'ESP_IDF_VERSION',
+    'IDF_DEACTIVATE_FILE_PATH',
+    'OPENOCD_SCRIPTS',
+    'ESP_ROM_ELF_DIR',
+    'VIRTUAL_ENV',
+    'PYTHONPATH',
+    'PYTHONHOME',
+)
+
 def ESP_LOGI(x):
-    print('\033[32m{}\033[0m'.format(x))
+    print(f'\033[32m{x}\033[0m')
 
 def ESP_LOGW(x):
-    print('\033[33m{}\033[0m'.format(x))
+    print(f'\033[33m{x}\033[0m')
 
 def ESP_LOGE(x):
-    print('\033[31m{}\033[0m'.format(x))
+    print(f'\033[31m{x}\033[0m')
 
-def jihulab_repo_preprocess():
-    print('Redirect repository to https://jihulab.com/esp-mirror/espressif')
-    return 'https://jihulab.com/esp-mirror/espressif'
+def cn_mirror_repo_preprocess():
+    print('Redirect repository to https://git.espressif.com.cn/espressif')
+    return 'https://git.espressif.com.cn/espressif'
 
-def jihulab_repo_postprocess(path, redirect_repo):
+def cn_mirror_repo_postprocess(path, redirect_repo):
     pass
 
-preset_origins = {
-    'https://jihulab.com/esp-mirror/espressif/esp-at':{'preprocess': jihulab_repo_preprocess, 'postprocess': jihulab_repo_postprocess},
-    'https://jihulab.com/esp-mirror/espressif/esp-at.git':{'preprocess': jihulab_repo_preprocess, 'postprocess': jihulab_repo_postprocess},
-    'git@jihulab.com:esp-mirror/espressif/esp-at.git':{'preprocess': jihulab_repo_preprocess, 'postprocess': jihulab_repo_postprocess},
+DEPRECATED_JIHULAB_ORIGINS = {
+    'https://jihulab.com/esp-mirror/espressif/esp-at',
+    'https://jihulab.com/esp-mirror/espressif/esp-at.git',
+    'git@jihulab.com:esp-mirror/espressif/esp-at.git',
 }
 
+preset_origins = {
+    'https://git.espressif.com.cn/espressif/esp-at': {'preprocess': cn_mirror_repo_preprocess, 'postprocess': cn_mirror_repo_postprocess},
+    'https://git.espressif.com.cn/espressif/esp-at.git': {'preprocess': cn_mirror_repo_preprocess, 'postprocess': cn_mirror_repo_postprocess},
+    'git@git.espressif.com.cn:espressif/esp-at.git': {'preprocess': cn_mirror_repo_preprocess, 'postprocess': cn_mirror_repo_postprocess},
+    'ssh://git@git.espressif.com.cn/espressif/esp-at.git': {'preprocess': cn_mirror_repo_preprocess, 'postprocess': cn_mirror_repo_postprocess},
+    'https://jihulab.com/esp-mirror/espressif/esp-at': {'preprocess': cn_mirror_repo_preprocess, 'postprocess': cn_mirror_repo_postprocess},
+    'https://jihulab.com/esp-mirror/espressif/esp-at.git': {'preprocess': cn_mirror_repo_preprocess, 'postprocess': cn_mirror_repo_postprocess},
+    'git@jihulab.com:esp-mirror/espressif/esp-at.git': {'preprocess': cn_mirror_repo_preprocess, 'postprocess': cn_mirror_repo_postprocess},
+}
+
+def get_at_origin():
+    try:
+        return subprocess.check_output(
+            ['git', 'remote', 'get-url', 'origin'],
+            stderr=subprocess.DEVNULL,
+        ).decode(encoding='utf-8').strip().rstrip('/')
+    except subprocess.CalledProcessError:
+        remotes = subprocess.check_output(['git', 'remote', '-v']).decode(encoding='utf-8').split()
+        return remotes[1].rstrip('/') if len(remotes) >= 2 else ''
+
 def at_sync_submodule(path, repo, ref, ref_type, commit, redirect):
-    at_origin = subprocess.check_output(['git', 'remote', '-v']).decode(encoding = 'utf-8').split()[1]
+    at_origin = get_at_origin()
+
+    if redirect == 1 and at_origin in DEPRECATED_JIHULAB_ORIGINS:
+        if os.path.exists(path):
+            repo_name = os.path.basename(repo)
+            ESP_LOGW(
+                f'jihulab mirror is deprecated. Please update your remotes:\n'
+                f'  git remote set-url origin https://git.espressif.com.cn/espressif/esp-at.git\n'
+                f'  git -C {path} remote set-url origin https://git.espressif.com.cn/espressif/{repo_name}'
+            )
+        else:
+            ESP_LOGW(
+                'jihulab mirror is deprecated; redirecting to https://git.espressif.com.cn/espressif. '
+                'Please update your remote: git remote set-url origin https://git.espressif.com.cn/espressif/esp-at.git'
+            )
 
     new_clone = False
     if not os.path.exists(path):
         # clone repository
         if at_origin in preset_origins:
-             if redirect == 1:
+            if redirect == 1:
                 repo = '/'.join([preset_origins[at_origin]['preprocess'](), os.path.basename(repo)])
 
-        ESP_LOGI('Cloning into submodule:"{}" from "{}" (This may take some time)..'.format(path, repo))
-        ret = subprocess.call('git clone -b {} {} {}'.format(ref, repo, path), shell = True)
+        ESP_LOGI(f'Cloning into submodule:"{path}" from "{repo}" (This may take some time)..')
+        ret = subprocess.call(['git', 'clone', '-b', ref, repo, path])
         if ret:
             raise Exception('git clone failed')
         new_clone = True
 
-    rev_parse_head = subprocess.check_output('cd {} && git rev-parse HEAD'.format(path), shell = True).decode(encoding='utf-8').strip()
+    rev_parse_head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=path).decode(encoding='utf-8').strip()
     need_update = False
     if rev_parse_head != commit:
         need_update = True
-        ESP_LOGI('Synchronizing submodule:"{}" from "{}" (This may take time)..'.format(path, repo))
-        print('old commit: {}'.format(rev_parse_head))
-        print('checkout commit: {}'.format(commit))
+        ESP_LOGI(f'Synchronizing submodule:"{path}" from "{repo}" (This may take time)..')
+        print(f'old commit: {rev_parse_head}')
+        print(f'checkout commit: {commit}')
         # fetch tag or branch only if commit not found
-        cmd = 'cd {} && git log -1 {}'.format(path, commit)
-        ret = subprocess.call(cmd, shell=True)
+        ret = subprocess.call(['git', 'log', '-1', commit], cwd=path)
         if ret:
             print('expected commit not found, fetching tag or branch..')
             if ref_type == 'tag':
-                cmd = 'cd {} && git fetch origin tag {}'.format(path, ref)
+                fetch_cmd = ['git', 'fetch', 'origin', 'tag', ref]
             else:
-                cmd = 'cd {} && git fetch origin {}'.format(path, ref)
-            ret = subprocess.call(cmd, shell = True)
+                fetch_cmd = ['git', 'fetch', 'origin', ref]
+            ret = subprocess.call(fetch_cmd, cwd=path)
             if ret:
-                raise Exception('git fetch failed! Please manually run:\r\n{}'.format(cmd))
-        cmd = 'cd {} && git checkout -q {} --force'.format(path, commit)
-        ret = subprocess.call(cmd, shell = True)
+                cmd_str = ' '.join(fetch_cmd)
+                raise Exception(f'git fetch failed! Please manually run:\r\ncd {path} && {cmd_str}')
+        checkout_cmd = ['git', 'checkout', '-q', commit, '--force']
+        ret = subprocess.call(checkout_cmd, cwd=path)
         if ret:
-            raise Exception('git checkout failed! Please manually run:\r\n{}'.format(cmd))
+            cmd_str = ' '.join(checkout_cmd)
+            raise Exception(f'git checkout failed! Please manually run:\r\ncd {path} && {cmd_str}')
     else:
         # check if submodules are properly initialized even when commit matches
         try:
-            status_output = subprocess.check_output('cd {} && git submodule status --recursive'.format(path),
-                shell = True, stderr = subprocess.DEVNULL).decode(encoding='utf-8')
+            status_cmd = ['git', 'submodule', 'status'] if path == 'esp-idf' else ['git', 'submodule', 'status', '--recursive']
+            status_output = subprocess.check_output(
+                status_cmd,
+                cwd=path,
+                stderr=subprocess.DEVNULL,
+            ).decode(encoding='utf-8')
             if any(line.lstrip().startswith('-') for line in status_output.splitlines()):
                 need_update = True
         except subprocess.CalledProcessError:
@@ -97,7 +150,7 @@ def at_sync_submodule(path, repo, ref, ref_type, commit, redirect):
 
     if new_clone:
         # init submodules for cloned repository
-        ret = subprocess.call('cd {} && git submodule init'.format(path), shell = True)
+        ret = subprocess.call(['git', 'submodule', 'init'], cwd=path)
         if ret:
             raise Exception('git submodule init failed')
 
@@ -107,12 +160,17 @@ def at_sync_submodule(path, repo, ref, ref_type, commit, redirect):
                 preset_origins[at_origin]['postprocess'](path, None)
 
     if need_update or new_clone:
-        cmd = 'cd {} && git submodule sync'.format(path)
-        ret = subprocess.call(cmd, shell = True)
+        sync_cmd = ['git', 'submodule', 'sync']
+        ret = subprocess.call(sync_cmd, cwd=path)
         if ret:
-            raise Exception('git submodule sync failed! Please manually run:\r\n{}'.format(cmd))
-        cmd = 'cd {} && git submodule update --init --recursive --force'.format(path)
-        ret = subprocess.call(cmd, shell = True)
+            cmd_str = ' '.join(sync_cmd)
+            raise Exception(f'git submodule sync failed! Please manually run:\r\ncd {path} && {cmd_str}')
+        # esp-idf only requires first-level submodules; nested submodules (e.g. cmock/openthread) are unused and point directly to GitHub
+        if path == 'esp-idf':
+            update_cmd = ['git', 'submodule', 'update', '--init', '--force']
+        else:
+            update_cmd = ['git', 'submodule', 'update', '--init', '--recursive', '--force']
+        ret = subprocess.call(update_cmd, cwd=path)
         if ret:
             ESP_LOGW('Submodule update failed, cleaning up stale gitdir references and retrying..')
             # find and remove .git files with broken gitdir references (not .git directories)
@@ -130,16 +188,17 @@ def at_sync_submodule(path, repo, ref, ref_type, commit, redirect):
                                 os.remove(git_file)
                     except Exception:
                         pass
-            ret = subprocess.call(cmd, shell = True)
+            ret = subprocess.call(update_cmd, cwd=path)
             if ret:
-                raise Exception('git submodule update failed! Please manually run:\r\n{}'.format(cmd))
+                cmd_str = ' '.join(update_cmd)
+                raise Exception(f'git submodule update failed! Please manually run:\r\ncd {path} && {cmd_str}')
 
-    use_commit = subprocess.check_output('cd {} && git rev-parse HEAD'.format(path), shell=True).decode(encoding='utf-8').strip()
-    ESP_LOGI('Submodule "{}" is using commit: {}'.format(path, use_commit))
+    use_commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=path).decode(encoding='utf-8').strip()
+    ESP_LOGI(f'Submodule "{path}" is using commit: {use_commit}')
 
 def at_parse_idf_version(idf_ver_file, pairs):
     if not os.path.exists(idf_ver_file):
-        ESP_LOGE('File does not exist: {}'.format(idf_ver_file))
+        ESP_LOGE(f'File does not exist: {idf_ver_file}')
         sys.exit(2)
 
     branch = ''
@@ -190,9 +249,9 @@ def at_parse_submodules(submodules_file, pairs):
         pairs.append((config[item]['path'], config[item]['url'], config[item]['branch'], 'branch', config[item]['commit'], 0))
 
 def at_submodules_update(platform, module):
-    config_dir = os.path.join(os.getcwd(), 'module_config', 'module_{}'.format(module.lower()))
+    config_dir = os.path.join(os.getcwd(), 'module_config', f'module_{module.lower()}')
     if not os.path.exists(config_dir):
-        config_dir = os.path.join(os.getcwd(), 'module_config',  'module_{}_default'.format(platform.lower()))
+        config_dir = os.path.join(os.getcwd(), 'module_config', f'module_{platform.lower()}_default')
 
     pairs = []
     ext_module_cfg = os.environ.get('AT_EXT_MODULE_CFG')
@@ -209,7 +268,7 @@ def at_submodules_update(platform, module):
             submodules_file = os.path.join(config_dir, 'submodules')
         at_parse_submodules(submodules_file, pairs)
     except Exception as e:
-        ESP_LOGE('Failed to parse submodules:"{}" ({})'.format(submodules_file, e))
+        ESP_LOGE(f'Failed to parse submodules:"{submodules_file}" ({e})')
         sys.exit(2)
 
     for path, repo, ref, ref_type, commit, redirect in list(filter(None, pairs)):
@@ -217,41 +276,52 @@ def at_submodules_update(platform, module):
 
     ESP_LOGI('submodules check completed for updates.')
 
+def get_idf_python():
+    idf_python_env_path = os.environ.get('IDF_PYTHON_ENV_PATH')
+    if idf_python_env_path:
+        if sys.platform == 'win32':
+            py_exe = os.path.join(idf_python_env_path, 'Scripts', 'python.exe')
+        else:
+            py_exe = os.path.join(idf_python_env_path, 'bin', 'python')
+        if os.path.exists(py_exe):
+            return py_exe
+    return None
+
 def get_python():
-    if sys.platform in ['win32', 'linux2']:
-        return sys.executable
-    return os.path.join(os.environ.get('IDF_PYTHON_ENV_PATH'), 'bin', 'python') if os.environ.get('IDF_PYTHON_ENV_PATH') else 'python'
+    return get_idf_python() or sys.executable
 
 def at_patch_external_if_config(chip):
     ext_module_cfg = os.environ.get('AT_EXT_MODULE_CFG')
     patch_dir = os.path.join(ext_module_cfg, 'patch') if ext_module_cfg and os.path.exists(os.path.join(ext_module_cfg, 'patch')) else None
     patch_tool = os.path.join(os.getcwd(), 'tools', 'patch.py')
     if patch_dir is not None and os.path.exists(patch_tool):
-        cmd = f'{get_python()} {patch_tool} {patch_dir} {chip} before_sdkconfig'
-        if subprocess.call(cmd, shell = True):
+        cmd = [get_python(), patch_tool, patch_dir, chip, 'before_sdkconfig']
+        if subprocess.call(cmd):
             raise Exception('apply external patches failed.')
         ESP_LOGI('external patches check completed for updates.')
 
 def build_project(platform_name, module_name, silence, build_args):
     tool = os.path.join('esp-idf', 'tools', 'idf.py')
-    exp_macro_cmd = ''
+    env = os.environ.copy()
     for item in at_macro_pairs:
-        exp_macro_cmd += '{} {}={} &&'.format(sys_cmd, item, item)
-    exp_macro_cmd += '{} ESP_AT_PROJECT_PLATFORM=PLATFORM_{} &&'.format(sys_cmd, platform_name)
-    exp_macro_cmd += '{} ESP_AT_MODULE_NAME={} &&'.format(sys_cmd, module_name)
-    exp_macro_cmd += '{} ESP_AT_PROJECT_PATH={} &&'.format(sys_cmd, os.getcwd())
-    exp_macro_cmd += '{} SILENCE={}'.format(sys_cmd, silence)
+        env[item] = item
+    env['ESP_AT_PROJECT_PLATFORM'] = f'PLATFORM_{platform_name}'
+    env['ESP_AT_MODULE_NAME'] = module_name
+    env['ESP_AT_PROJECT_PATH'] = os.getcwd()
+    env['SILENCE'] = str(silence)
 
-    compile_cmd = '{} {} -DIDF_TARGET={} {}'.format(get_python(), tool, platform_name.lower(), build_args)
-    cmd = exp_macro_cmd + '&&' + compile_cmd
-    ret = subprocess.call(cmd, shell = True)
+    extra_args = build_args.split() if isinstance(build_args, str) else list(build_args)
+    cmd = [get_python(), tool, f'-DIDF_TARGET={platform_name.lower()}'] + extra_args
+    ret = subprocess.call(cmd, env=env)
     if ret:
         raise Exception('idf.py build failed')
 
-    with open(os.path.join('build', 'flash_project_args'), 'r') as rd_f:
-        with open(os.path.join('build', 'download.config'), 'w') as wr_f:
-            data = rd_f.read().splitlines()
-            wr_f.write(' '.join(data))
+    flash_args_file = os.path.join('build', 'flash_project_args')
+    if os.path.exists(flash_args_file):
+        with open(flash_args_file, 'r') as rd_f:
+            with open(os.path.join('build', 'download.config'), 'w') as wr_f:
+                data = rd_f.read().splitlines()
+                wr_f.write(' '.join(data))
 
 def _is_csv_comment_or_empty(row):
     return (not row) or (not row[0].strip()) or row[0].lstrip().startswith('#')
@@ -315,7 +385,7 @@ def get_platform_and_module_lists():
         module_name = data_list[module_name_index].upper()
         module_info = {'module_name': module_name, 'description': data_list[description_index]}
         if platform_name in platform_lists:
-            platform_lists.fromkeys(platform_name, platform_lists[platform_name].append(module_info))
+            platform_lists[platform_name].append(module_info)
         else:
             platform_lists[platform_name] = [module_info]
 
@@ -331,12 +401,12 @@ def choose_project_config():
         with open(module_info_file, 'r') as f:
             info = json.load(f)
             if not 'platform' in info or not 'module' in info or not 'silence' in info:
-                sys.exit('"{}" configuration error, please delete and reconfigure it'.format(module_info_file))
+                sys.exit(f'"{module_info_file}" configuration error, please delete and reconfigure it')
             platform_name = info['platform']
             module_name = info['module']
 
             if not platform_name in info_lists:
-                sys.exit('"{}" configuration error, please delete and reconfigure it'.format(module_info_file))
+                sys.exit(f'"{module_info_file}" configuration error, please delete and reconfigure it')
 
             # get module_info
             found = False
@@ -346,21 +416,18 @@ def choose_project_config():
                     break
 
             if not found:
-                sys.exit('"{}" configuration error, please delete and reconfigure it'.format(module_info_file))
+                sys.exit(f'"{module_info_file}" configuration error, please delete and reconfigure it')
 
             if info['silence'] != 0 and info['silence'] != 1:
-                sys.exit('"{}" configuration error, please delete and reconfigure it'.format(module_info_file))
+                sys.exit(f'"{module_info_file}" configuration error, please delete and reconfigure it')
 
             return platform_name.replace('PLATFORM_', ''), module_name, info['silence']
 
     print('Platform name:')
     for i, platform in enumerate(platform_lists):
-        print('{}. {}'.format(i + 1, platform))
+        print(f'{i + 1}. {platform}')
 
-    try:
-        platform_index = raw_input('choose(range[1,{}]):'.format(i + 1))
-    except NameError:
-        platform_index = input('choose(range[1,{}]):'.format(i + 1))
+    platform_index = input(f'choose(range[1,{i + 1}]):')
 
     if (not platform_index.isdigit()) or (int(platform_index) - 1 > i):
         sys.exit('Invalid index')
@@ -370,14 +437,13 @@ def choose_project_config():
     info['platform'] = platform_name
 
     for i, module in enumerate(info_lists[platform_name]):
-        if len(module['description']) > 0:
-            print('{}. {}\t(Firmware description: {})'.format(i + 1, module['module_name'], module['description']))
+        mod_name = module['module_name']
+        mod_desc = module['description']
+        if len(mod_desc) > 0:
+            print(f'{i + 1}. {mod_name}\t(Firmware description: {mod_desc})')
         else:
-            print('{}. {}'.format(i + 1, module['module_name']))
-    try:
-        module_index = raw_input('choose(range[1,{}]):'.format(i + 1))
-    except NameError:
-        module_index = input('choose(range[1,{}]):'.format(i + 1))
+            print(f'{i + 1}. {mod_name}')
+    module_index = input(f'choose(range[1,{i + 1}]):')
 
     if (not module_index.isdigit()) or (int(module_index) - 1 > i):
         sys.exit('Invalid index')
@@ -390,10 +456,7 @@ def choose_project_config():
     print('\r\nEnable silence mode to remove some logs and reduce the firmware size?')
     print('0. No')
     print('1. Yes')
-    try:
-        silence_index = raw_input('choose(range[0,1]):')
-    except NameError:
-        silence_index = input('choose(range[0,1]):')
+    silence_index = input('choose(range[0,1]):')
 
     if not silence_index.isdigit():
         sys.exit('Invalid index')
@@ -417,61 +480,98 @@ def choose_project_config():
 
     return platform_name.replace('PLATFORM_', ''), module_name, info['silence']
 
-def setup_env_variables():
+def reset_conflicting_env_variables():
+    # Clear conflicting ESP-IDF/Python env vars from EIM or external shells while preserving IDF_TOOLS_PATH
+    for var in CONFLICTING_IDF_ENV_VARS:
+        os.environ.pop(var, None)
+
+def setup_env_variables(from_install=False):
     ESP_LOGI('Ready to set up environment variables..')
-    print('sys.platform is {}'.format(sys.platform))
+    print(f'sys.platform is {sys.platform}')
+
+    # clear stale IDF/Python variables before exporting this project's ESP-IDF environment
+    reset_conflicting_env_variables()
 
     # set IDF_PATH
-    idf_path=os.path.join(os.getcwd(), 'esp-idf')
-    os.environ['IDF_PATH']=idf_path
+    idf_path = os.path.join(os.getcwd(), 'esp-idf')
+    os.environ['IDF_PATH'] = idf_path
+
+    if sys.platform == 'win32':
+        os.environ.setdefault('PYTHONNOUSERSITE', 'True')
+
+    install_cmd = 'python build.py install' if sys.platform == 'win32' else './build.py install'
 
     # get ESP-IDF environment variables
-    export_str = ''
-    if sys.platform != 'linux2':
-        cmd = '{} {} export --format=key-value'.format(sys.executable, os.path.join('esp-idf', 'tools', 'idf_tools.py'))
-        try:
-            export_str = subprocess.check_output(cmd, shell=True).decode('utf-8')
-        except Exception as e:
-            print('Not found the environment installed by "install" command, and using the default system environment')
+    cmd = [sys.executable, os.path.join('esp-idf', 'tools', 'idf_tools.py'), 'export', '--format=key-value']
+    export_env = os.environ.copy()
+    export_env['PYTHONIOENCODING'] = 'utf-8'
+    export_env['PYTHONUTF8'] = '1'
+    try:
+        export_str = subprocess.check_output(cmd, env=export_env).decode('utf-8')
+    except Exception as e:
+        if from_install:
+            raise Exception(f'Failed to export ESP-IDF environment ({e}); refusing to fall back to system Python')
+        raise Exception(f'Failed to export ESP-IDF environment ({e}). Please run "{install_cmd}" first.')
 
-    if export_str:
-        # extract each idf env variables and set them to system env variables
-        for line in export_str.splitlines():
-            key, value = line.split('=', 1)
-            if key == 'PATH':
-                value = value + sys_delimiter + os.environ.get('PATH')
-            os.environ[key] = value
+    # extract each idf env variables and set them to system env variables
+    for line in export_str.splitlines():
+        if '=' not in line:
+            continue
+        key, value = line.split('=', 1)
+        if key == 'PATH':
+            current_path = os.environ.get('PATH', '')
+            if sys.platform == 'win32' and '%PATH%' in value:
+                value = value.replace('%PATH%', current_path)
+            elif sys.platform != 'win32' and '$PATH' in value:
+                value = value.replace('$PATH', current_path)
+            elif current_path:
+                value = value + sys_delimiter + current_path
+        os.environ[key] = value
 
-    print('PATH is {}'.format(os.environ.get('PATH')))
-    print('IDF_PYTHON_ENV_PATH is {}'.format(os.environ.get('IDF_PYTHON_ENV_PATH')))
+    env_path = os.environ.get('PATH')
+    idf_python_env_path = os.environ.get('IDF_PYTHON_ENV_PATH')
+    print(f'PATH is {env_path}')
+    print(f'IDF_PYTHON_ENV_PATH is {idf_python_env_path}')
+
+    py_env_path = get_idf_python()
+    if not py_env_path:
+        if from_install:
+            raise Exception('ESP-IDF python environment was not exported properly; refusing to install packages into system Python')
+        raise Exception(f'ESP-IDF python environment not found. Please run "{install_cmd}" first.')
+    return py_env_path
 
 def install_compilation_env(target):
+    # set IDF_PATH explicitly for idf_tools.py
+    os.environ['IDF_PATH'] = os.path.join(os.getcwd(), 'esp-idf')
+
+    if sys.platform == 'win32':
+        os.environ.setdefault('PYTHONNOUSERSITE', 'True')
+
+    if get_at_origin() in preset_origins and not os.environ.get('IDF_GITHUB_ASSETS'):
+        os.environ['IDF_GITHUB_ASSETS'] = 'dl.espressif.cn/github_assets'
+        ESP_LOGI('Using Espressif China mirror for IDF_GITHUB_ASSETS: dl.espressif.cn/github_assets')
+
     # set up ESP-IDF tools
     ESP_LOGI('Ready to set up ESP-IDF tools..')
-    cmd = '{} {} install-python-env'.format(sys.executable, os.path.join('esp-idf', 'tools', 'idf_tools.py'))
-    ret = subprocess.call(cmd, shell = True)
+    idf_tools = os.path.join('esp-idf', 'tools', 'idf_tools.py')
+    ret = subprocess.call([sys.executable, idf_tools, 'install-python-env'])
     if ret:
         raise Exception('set up ESP-IDF python-env failed')
-    cmd = '{} {} install --targets {}'.format(sys.executable, os.path.join('esp-idf', 'tools', 'idf_tools.py'), target)
-    ret = subprocess.call(cmd, shell = True)
+    ret = subprocess.call([sys.executable, idf_tools, 'install', '--targets', target])
     if ret:
         raise Exception('set up ESP-IDF toolchains failed')
 
     # set up environment variables
-    setup_env_variables()
+    py_env_path = setup_env_variables(from_install=True)
 
-    # install ESP-AT python packages
+    # install ESP-AT python packages into the ESP-IDF python environment
     ESP_LOGI('Ready to install ESP-AT python packages..')
-    if sys.platform == 'win32':
-        py_env_path = sys.executable
-    else:
-        py_env_path = os.path.join(os.environ.get('IDF_PYTHON_ENV_PATH'), 'bin', 'python')
-    cmd = '{} -m pip install -r requirements.txt'.format(py_env_path)
-    ret = subprocess.call(cmd, shell = True)
+    ret = subprocess.call([py_env_path, '-m', 'pip', 'install', '-r', 'requirements.txt'])
     if ret:
         raise Exception('install ESP-AT python packages failed!')
 
-    print('\r\nAll done! You can now run:\r\n\r\n  {}build.py build\r\n'.format('python ' if sys.platform == 'win32' else './'))
+    cmd_prefix = 'python ' if sys.platform == 'win32' else './'
+    print(f'\r\nAll done! You can now run:\r\n\r\n  {cmd_prefix}build.py build\r\n')
 
 LINUX_PREREQ_CMDS = {
     'apt-get': 'sudo apt-get install git wget flex bison gperf python3 python3-pip python3-venv python3-setuptools cmake ninja-build ccache libffi-dev libssl-dev dfu-util libusb-1.0-0',
@@ -516,36 +616,27 @@ def install_prerequisites():
         pkg_mgr = detect_linux_package_manager()
         cmd = LINUX_PREREQ_CMDS.get(pkg_mgr)
         if not cmd:
-            manual_cmds = '\n'.join('  - {}'.format(v) for v in LINUX_PREREQ_CMDS.values())
-            raise Exception('unsupported Linux package manager. Please install ESP-IDF prerequisites manually by running one of the following commands:\n{}'.format(manual_cmds))
-        ESP_LOGI('Using package manager: {}'.format(pkg_mgr))
+            manual_cmds = '\n'.join(f'  - {v}' for v in LINUX_PREREQ_CMDS.values())
+            raise Exception(f'unsupported Linux package manager. Please install ESP-IDF prerequisites manually by running one of the following commands:\n{manual_cmds}')
+        ESP_LOGI(f'Using package manager: {pkg_mgr}')
     elif sys.platform == 'darwin':
         cmd = 'brew install cmake ninja dfu-util ccache python3'
     elif sys.platform == 'win32':
-        print('Windows Installer Download has already installed all prerequisites.')
-    elif sys.platform == 'linux2':
-        print('GitLab CI has already installed all prerequisites.')
+        print('Skipping OS package installation on Windows; please ensure Git and Python 3.11 or later are installed. build.py will set up ESP-IDF tools and Python environment.')
     else:
-        raise Exception('unsupported platform: {} till now.'.format(sys.platform))
+        raise Exception(f'unsupported platform: {sys.platform} till now.')
 
-    if not os.environ.get('HAS_IDF_PREREQUISITES'):
-        ret = subprocess.call(cmd, shell = True)
+    if cmd and not os.environ.get('HAS_IDF_PREREQUISITES'):
+        ret = subprocess.call(cmd, shell=True)
         if ret:
-            raise Exception('install prerequisites failed! Please manually run:\r\n{}'.format(cmd))
-
-    # install ESP-AT prerequisites
-    ESP_LOGI('Ready to install ESP-AT prerequisites..')
-    cmd = '{} -m pip install -r requirements.txt'.format(sys.executable)
-    ret = subprocess.call(cmd, shell = True)
-    if ret:
-        raise Exception('install ESP-AT prerequisites failed!')
+            raise Exception(f'install prerequisites failed! Please manually run:\r\n{cmd}')
 
 def get_doc_target():
     command = ['git', 'rev-parse', '--abbrev-ref', 'HEAD']
     try:
         result = subprocess.check_output(command).decode().strip()
     except Exception as e:
-        raise Exception('cannot fetch the branch name: {}'.format(e))
+        raise Exception(f'cannot fetch the branch name: {e}')
     if not result.startswith('release'):
         return 'latest'
     return result.replace('/', '-')
@@ -554,16 +645,17 @@ def get_doc_target():
 TODOs:
   1. optimise ESP-IDF clone and version update workflow
   2. optimise ESP-AT and ESP-IDF tools/packages install workflow
-  3. remove workaround for windows
 """
 def main():
     if sys.platform == 'win32':
-        init(autoreset=True)
+        if colorama_init is not None:
+            colorama_init(autoreset=True)
+        else:
+            os.system('')
     argv = sys.argv[1:]
 
-    # unset IDF_PATH
-    if os.environ.get('IDF_PATH'):
-        os.environ['IDF_PATH']=''
+    # clear conflicting ESP-IDF/Python variables inherited from EIM or external shells
+    reset_conflicting_env_variables()
 
     # install prerequisites
     if (len(argv) == 1 and sys.argv[1] == 'install'):
@@ -571,9 +663,9 @@ def main():
 
     platform_name, module_name, silence = choose_project_config()
     if platform_name.lower() in at_targets:
-        ESP_LOGI('Platform name:{}\tModule name:{}\tSilence:{}'.format(platform_name, module_name, silence))
+        ESP_LOGI(f'Platform name:{platform_name}\tModule name:{module_name}\tSilence:{silence}')
     else:
-        ESP_LOGE('Unsupported platform: <{}> till now.'.format(platform_name))
+        ESP_LOGE(f'Unsupported platform: <{platform_name}> till now.')
         sys.exit(2)
 
     at_submodules_update(platform_name, module_name)
@@ -583,7 +675,7 @@ def main():
         install_compilation_env(platform_name.lower())
         sys.exit(0)
     elif len(argv) == 0:
-        ESP_LOGE('Incorrect usage, please refer to https://docs.espressif.com/projects/esp-at/en/{}/{}/Compile_and_Develop/How_to_clone_project_and_compile_it.html for more details.'.format(get_doc_target(), platform_name.lower()))
+        ESP_LOGE(f'Incorrect usage, please refer to https://docs.espressif.com/projects/esp-at/en/{get_doc_target()}/{platform_name.lower()}/Compile_and_Develop/How_to_clone_project_and_compile_it.html for more details.')
         sys.exit(0)
 
     setup_env_variables()
@@ -591,12 +683,11 @@ def main():
     # apply possible external patches to source code
     at_patch_external_if_config(platform_name.lower())
 
-    build_args = ' '.join(argv)
-    build_project(platform_name, module_name, silence, build_args)
+    build_project(platform_name, module_name, silence, argv)
 
 if __name__ == '__main__':
     try:
         main()
     except Exception as e:
-        ESP_LOGE('A fatal error occurred: {}'.format(e))
+        ESP_LOGE(f'A fatal error occurred: {e}')
         sys.exit(2)
