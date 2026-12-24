@@ -19,6 +19,10 @@ on:
       enable_at_debug:
         required: false
         type: boolean
+      runs_on:
+        required: false
+        type: string
+        default: ubuntu-latest
     # parameters inherited from upstream (reserved for potential future custom project needs)
     secrets:
       AT_OTA_TOKEN_WROOM32:
@@ -34,7 +38,7 @@ on:
 
 jobs:
   build-template-esp32:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runs_on }}
     env:
       PLATFORM: PLATFORM_ESP32
       MODULE_NAME: ${{ inputs.module_name }}
@@ -46,34 +50,32 @@ jobs:
         python-version: '3.11'
     - name: Set up environment variables
       run: |
-        source .github/workflows/utils.sh && setup_env_variables
+        python .github/workflows/utils.py setup_env_variables
     - name: Enable all Wi-Fi features without BLE
       if: ${{ inputs.enable_all_wifi_features_no_bt == true }}
       run: |
-        source .github/workflows/utils.sh
-        enable_all_wifi_cmds && disable_ble_cmds
+        python .github/workflows/utils.py enable_all_wifi_cmds disable_ble_cmds
     - name: Enable all BT features without Wi-Fi
       if: ${{ inputs.enable_all_bt_features_no_wifi == true }}
       run: |
-        source .github/workflows/utils.sh
-        enable_bt_cmds && disable_all_wifi_cmds
+        python .github/workflows/utils.py enable_bt_cmds disable_all_wifi_cmds
     - name: Enable AT debug log
       if: ${{ inputs.enable_at_debug == true }}
       run: |
-        source .github/workflows/utils.sh && enable_at_debug
+        python .github/workflows/utils.py enable_at_debug
     - name: Enlarge app partition size
       if: ${{ inputs.enable_all_wifi_features_no_bt == true || inputs.enable_all_bt_features_no_wifi == true || inputs.enable_at_debug == true }}
       run: |
-        source .github/workflows/utils.sh && enlarge_app_partition
+        python .github/workflows/utils.py enlarge_app_partition
     - name: Disable official OTA support
       run: |
-        source .github/workflows/utils.sh && disable_official_ota_cmd
+        python .github/workflows/utils.py disable_official_ota_cmd
     - name: Install compilation environment
       run: |
-        ./build.py install
+        python build.py install
     - name: Compile
       run: |
-        ./build.py build
+        python build.py build
     - name: Post process
       run: |
         cp .github/workflows/NOTES.txt NOTES.txt

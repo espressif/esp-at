@@ -16,6 +16,10 @@ on:
       enable_at_debug:
         required: false
         type: boolean
+      runs_on:
+        required: false
+        type: string
+        default: ubuntu-latest
     # parameters inherited from upstream (reserved for potential future custom project needs)
     secrets:
       ESP32C2_4MB_TOKEN:
@@ -29,7 +33,7 @@ on:
 
 jobs:
   build-template-esp32c2:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runs_on }}
     env:
       PLATFORM: PLATFORM_ESP32C2
       MODULE_NAME: ${{ inputs.module_name }}
@@ -41,24 +45,24 @@ jobs:
         python-version: '3.11'
     - name: Set up environment variables
       run: |
-        source .github/workflows/utils.sh && setup_env_variables
+        python .github/workflows/utils.py setup_env_variables
     - name: Enable BLE commands
       if: ${{ inputs.enable_ble_cmds == true }}
       run: |
-        source .github/workflows/utils.sh && enable_ble_cmds
+        python .github/workflows/utils.py enable_ble_cmds
     - name: Enable AT debug log
       if: ${{ inputs.enable_at_debug == true }}
       run: |
-        source .github/workflows/utils.sh && enable_at_debug
+        python .github/workflows/utils.py enable_at_debug
     - name: Disable official OTA support
       run: |
-        source .github/workflows/utils.sh && disable_official_ota_cmd
+        python .github/workflows/utils.py disable_official_ota_cmd
     - name: Install compilation environment
       run: |
-        ./build.py install
+        python build.py install
     - name: Compile
       run: |
-        ./build.py build
+        python build.py build
     - name: Post process
       run: |
         cp .github/workflows/NOTES.txt NOTES.txt
