@@ -3,27 +3,37 @@
 # SPDX-FileCopyrightText: 2024-2026 Espressif Systems (Shanghai) CO LTD
 # SPDX-License-Identifier: Apache-2.0
 
-import os
-import sys
-import subprocess
-import json
-import shutil
+from __future__ import annotations
 
-# color output on windows
+import configparser
+import csv
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from typing import Mapping, MutableMapping, Sequence
+
 if sys.platform == 'win32':
     try:
         from colorama import init as colorama_init
     except ImportError:
         colorama_init = None
-
-# preset environment variables
-if sys.platform == 'win32':
-    sys_delimiter = ';'
 else:
-    sys_delimiter = ':'
+    colorama_init = None
 
-at_targets = ['esp32', 'esp32c2', 'esp32c3', 'esp32c5', 'esp32c6', 'esp32c61', 'esp32s2']
-at_macro_pairs = []
+
+# =============================================================================
+# Constants & Data Models
+# =============================================================================
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+FACTORY_PARAM_CSV = Path(
+    'components', 'customized_partitions', 'raw_data', 'factory_param', 'factory_param_data.csv'
+)
+MODULE_INFO_REL_PATH = Path('build', 'module_info.json')
 
 # Variables that may be inherited from EIM or another ESP-IDF shell and conflict with this project
 CONFLICTING_IDF_ENV_VARS = (
@@ -38,564 +48,746 @@ CONFLICTING_IDF_ENV_VARS = (
     'PYTHONHOME',
 )
 
-def ESP_LOGI(x):
-    print(f'\033[32m{x}\033[0m')
+CN_MIRROR_URL = 'https://git.espressif.com.cn/espressif'
+CN_GITHUB_ASSETS = 'dl.espressif.cn/github_assets'
 
-def ESP_LOGW(x):
-    print(f'\033[33m{x}\033[0m')
-
-def ESP_LOGE(x):
-    print(f'\033[31m{x}\033[0m')
-
-def cn_mirror_repo_preprocess():
-    print('Redirect repository to https://git.espressif.com.cn/espressif')
-    return 'https://git.espressif.com.cn/espressif'
-
-def cn_mirror_repo_postprocess(path, redirect_repo):
-    pass
-
-DEPRECATED_JIHULAB_ORIGINS = {
+DEPRECATED_JIHULAB_ORIGINS = frozenset({
     'https://jihulab.com/esp-mirror/espressif/esp-at',
     'https://jihulab.com/esp-mirror/espressif/esp-at.git',
     'git@jihulab.com:esp-mirror/espressif/esp-at.git',
-}
+})
+CN_MIRROR_ORIGINS = frozenset({
+    'https://git.espressif.com.cn/espressif/esp-at',
+    'https://git.espressif.com.cn/espressif/esp-at.git',
+    'git@git.espressif.com.cn:espressif/esp-at.git',
+    'ssh://git@git.espressif.com.cn/espressif/esp-at.git',
+}) | DEPRECATED_JIHULAB_ORIGINS
 
-preset_origins = {
-    'https://git.espressif.com.cn/espressif/esp-at': {'preprocess': cn_mirror_repo_preprocess, 'postprocess': cn_mirror_repo_postprocess},
-    'https://git.espressif.com.cn/espressif/esp-at.git': {'preprocess': cn_mirror_repo_preprocess, 'postprocess': cn_mirror_repo_postprocess},
-    'git@git.espressif.com.cn:espressif/esp-at.git': {'preprocess': cn_mirror_repo_preprocess, 'postprocess': cn_mirror_repo_postprocess},
-    'ssh://git@git.espressif.com.cn/espressif/esp-at.git': {'preprocess': cn_mirror_repo_preprocess, 'postprocess': cn_mirror_repo_postprocess},
-    'https://jihulab.com/esp-mirror/espressif/esp-at': {'preprocess': cn_mirror_repo_preprocess, 'postprocess': cn_mirror_repo_postprocess},
-    'https://jihulab.com/esp-mirror/espressif/esp-at.git': {'preprocess': cn_mirror_repo_preprocess, 'postprocess': cn_mirror_repo_postprocess},
-    'git@jihulab.com:esp-mirror/espressif/esp-at.git': {'preprocess': cn_mirror_repo_preprocess, 'postprocess': cn_mirror_repo_postprocess},
+LINUX_PREREQ_CMDS: dict[str, tuple[str, ...]] = {
+    'apt-get': (
+        'sudo', 'apt-get', 'install', 'git', 'wget', 'flex', 'bison', 'gperf',
+        'python3', 'python3-pip', 'python3-venv', 'python3-setuptools', 'cmake',
+        'ninja-build', 'ccache', 'libffi-dev', 'libssl-dev', 'dfu-util', 'libusb-1.0-0',
+    ),
+    'dnf': (
+        'sudo', 'dnf', 'install', 'git', 'wget', 'flex', 'bison', 'gperf',
+        'python3', 'python3-pip', 'python3-setuptools', 'cmake', 'ninja-build',
+        'ccache', 'dfu-util', 'libusbx',
+    ),
+    'yum': (
+        'sudo', 'yum', 'install', 'git', 'wget', 'flex', 'bison', 'gperf',
+        'python3', 'python3-pip', 'python3-setuptools', 'cmake', 'ninja-build',
+        'ccache', 'dfu-util', 'libusbx',
+    ),
+    'pacman': (
+        'sudo', 'pacman', '-S', '--needed', 'gcc', 'git', 'make', 'flex', 'bison',
+        'gperf', 'python', 'python-pip', 'python-setuptools', 'cmake', 'ninja',
+        'ccache', 'dfu-util', 'libusb',
+    ),
 }
+MACOS_PREREQ_CMD = ('brew', 'install', 'cmake', 'ninja', 'dfu-util', 'ccache', 'python3')
 
-def get_at_origin():
+BUILD_SUBCOMMANDS = frozenset({'install', 'config', 'info'})
+SHARED_VERBOSE_FLAGS = frozenset({'-v', '--verbose'})
+BUILD_DIR_RED_FLAGS = ('CMakeLists.txt', '.git', '.svn')
+
+Catalog = dict[str, dict[str, str]]  # {PLATFORM_*: {MODULE_NAME: description}}
+
+
+class BuildError(Exception):
+    """Fatal error raised by build.py."""
+
+
+@dataclass(frozen=True)
+class ProjectConfig:
+    platform: str  # Canonical name with PLATFORM_ prefix, e.g. PLATFORM_ESP32C3
+    module: str    # Uppercase module name, e.g. MINI-1
+    silence: int   # 0 or 1
+    description: str = ''
+
+    @property
+    def platform_short(self) -> str:
+        return self.platform[len('PLATFORM_'):] if self.platform.startswith('PLATFORM_') else self.platform
+
+    @property
+    def target(self) -> str:
+        return self.platform_short.lower()
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            'platform': self.platform,
+            'module': self.module,
+            'description': self.description,
+            'silence': self.silence,
+        }
+
+
+@dataclass(frozen=True)
+class SubmoduleSpec:
+    path: str
+    repo: str
+    ref: str
+    ref_type: str  # 'branch' or 'tag'
+    commit: str
+    redirect: bool
+
+
+@dataclass(frozen=True)
+class CliOptions:
+    command: str | None = None
+    idf_args: tuple[str, ...] = ()
+    platform: str | None = None
+    module: str | None = None
+    silence: int | None = None
+    no_sync: bool = False
+    verbose: bool = False
+    show_help: bool = False
+
+
+# =============================================================================
+# Logging & Subprocess Helpers
+# =============================================================================
+
+_VERBOSE = False
+
+
+def log_info(msg: str) -> None:
+    print(f'\033[32m{msg}\033[0m')
+
+
+def log_warn(msg: str) -> None:
+    print(f'\033[33m{msg}\033[0m')
+
+
+def log_error(msg: str) -> None:
+    print(f'\033[31m{msg}\033[0m', file=sys.stderr)
+
+
+def log_debug(msg: str) -> None:
+    if _VERBOSE:
+        print(msg)
+
+
+def _prog() -> str:
+    return 'python build.py' if sys.platform == 'win32' else './build.py'
+
+
+def run_cmd(
+    cmd: Sequence[str],
+    *,
+    cwd: Path | None = None,
+    env: Mapping[str, str] | None = None,
+    error_msg: str | None = None,
+) -> int:
+    cmd_list = list(cmd)
+    log_debug('Running command: ' + ' '.join(cmd_list))
     try:
-        return subprocess.check_output(
-            ['git', 'remote', 'get-url', 'origin'],
-            stderr=subprocess.DEVNULL,
-        ).decode(encoding='utf-8').strip().rstrip('/')
-    except subprocess.CalledProcessError:
-        remotes = subprocess.check_output(['git', 'remote', '-v']).decode(encoding='utf-8').split()
+        ret = subprocess.call(cmd_list, cwd=str(cwd) if cwd else None, env=env)
+    except OSError as exc:
+        if error_msg is not None:
+            raise BuildError(f'{error_msg} ({exc})') from exc
+        raise
+    if ret != 0 and error_msg is not None:
+        raise BuildError(error_msg)
+    return ret
+
+
+def capture_cmd(
+    cmd: Sequence[str],
+    *,
+    cwd: Path | None = None,
+    env: Mapping[str, str] | None = None,
+    suppress_stderr: bool = False,
+) -> str:
+    cmd_list = list(cmd)
+    log_debug('Capturing command: ' + ' '.join(cmd_list))
+    stderr = subprocess.DEVNULL if suppress_stderr else None
+    out = subprocess.check_output(cmd_list, cwd=str(cwd) if cwd else None, env=env, stderr=stderr)
+    return out.decode('utf-8').strip()
+
+
+# =============================================================================
+# Project Configuration (factory_param_data.csv & build/module_info.json)
+# =============================================================================
+
+def normalize_platform_name(raw: str) -> str:
+    name = raw.strip().upper()
+    return f'PLATFORM_{name}' if name and not name.startswith('PLATFORM_') else name
+
+
+def load_platform_catalog() -> Catalog:
+    csv_path = PROJECT_ROOT / FACTORY_PARAM_CSV
+    if not csv_path.is_file():
+        raise BuildError(f'Factory parameter file does not exist: {csv_path}')
+
+    with csv_path.open('r', encoding='utf-8', newline='') as f:
+        numbered_rows = [
+            (line_no, row)
+            for line_no, row in enumerate(csv.reader(f), start=1)
+            if row and row[0].strip() and not row[0].lstrip().startswith('#')
+        ]
+    if not numbered_rows:
+        raise BuildError(f'Factory parameter file is empty: {csv_path}')
+
+    headers = [col.strip() for col in numbered_rows[0][1]]
+    col_idx: dict[str, int] = {}
+    for col in ('platform', 'module_name', 'description'):
+        if col not in headers:
+            raise BuildError(f'Column "{col}" not found in {csv_path}')
+        col_idx[col] = headers.index(col)
+
+    catalog: Catalog = {}
+    max_idx = max(col_idx.values())
+    for line_no, row in numbered_rows[1:]:
+        if len(row) <= max_idx:
+            raise BuildError(f'Malformed CSV row {line_no} in {csv_path}')
+        platform = normalize_platform_name(row[col_idx['platform']])
+        module = row[col_idx['module_name']].strip().upper()
+        desc = row[col_idx['description']].strip()
+        catalog.setdefault(platform, {})[module] = desc
+
+    if not catalog:
+        raise BuildError(f'No platform definitions found in {csv_path}')
+    return catalog
+
+
+def load_project_config(catalog: Catalog) -> ProjectConfig | None:
+    info_path = PROJECT_ROOT / MODULE_INFO_REL_PATH
+    if not info_path.is_file():
+        return None
+
+    hint = f'"{info_path}" configuration error, please run "{_prog()} config" or delete it to reconfigure'
+    try:
+        with info_path.open('r', encoding='utf-8') as f:
+            info = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise BuildError(f'{hint} ({exc})') from exc
+
+    if not isinstance(info, dict):
+        raise BuildError(hint)
+
+    platform = info.get('platform')
+    module = info.get('module')
+    silence = info.get('silence')
+    # Downstream tools (e.g. mfg_nvs.py) match platform and module strings verbatim
+    if (
+        not isinstance(platform, str)
+        or not isinstance(module, str)
+        or isinstance(silence, bool)
+        or silence not in (0, 1)
+        or platform not in catalog
+        or module not in catalog[platform]
+    ):
+        raise BuildError(hint)
+
+    return ProjectConfig(platform, module, int(silence), catalog[platform][module])
+
+
+def _clean_verified_build_dir() -> None:
+    build_dir = PROJECT_ROOT / 'build'
+    if not build_dir.exists() and not build_dir.is_symlink():
+        return
+    if build_dir.is_symlink():
+        raise BuildError(
+            f'Refusing to clean symlinked build directory "{build_dir}". '
+            'Please clean it manually and re-run.'
+        )
+    if not build_dir.is_dir():
+        return
+
+    entries = [e for e in build_dir.iterdir() if e.name != MODULE_INFO_REL_PATH.name]
+    if not entries:
+        return
+
+    for red_flag in BUILD_DIR_RED_FLAGS:
+        if (build_dir / red_flag).exists():
+            raise BuildError(
+                f'Refusing to automatically clean "{build_dir}" because it contains "{red_flag}". '
+                'Please clean it manually and re-run.'
+            )
+
+    cache_path = build_dir / 'CMakeCache.txt'
+    if not cache_path.is_file():
+        raise BuildError(
+            f'Directory "{build_dir}" does not contain CMakeCache.txt; refusing to automatically '
+            'delete files in it. Please clean it manually and re-run.'
+        )
+
+    home_dir = ''
+    try:
+        with cache_path.open('r', encoding='utf-8') as f:
+            for line in f:
+                if line.startswith('CMAKE_HOME_DIRECTORY:'):
+                    _, sep, val = line.partition('=')
+                    if sep:
+                        home_dir = val.strip()
+                        break
+    except (OSError, UnicodeDecodeError):
+        pass
+
+    if not home_dir or Path(home_dir).resolve() != PROJECT_ROOT.resolve():
+        raise BuildError(
+            f'Refusing to automatically clean "{build_dir}": cannot verify that CMakeCache.txt '
+            f'belongs to "{PROJECT_ROOT}". Please clean it manually and re-run.'
+        )
+
+    for entry in entries:
+        if entry.is_dir() and not entry.is_symlink():
+            shutil.rmtree(entry)
+        else:
+            entry.unlink()
+
+    log_warn(
+        'Cleared stale build artifacts in build/ due to configuration change '
+        '(preserved build/module_info.json).'
+    )
+
+
+def _backup_sdkconfig() -> None:
+    sdkconfig = PROJECT_ROOT / 'sdkconfig'
+    if not sdkconfig.exists():
+        return
+    backup = PROJECT_ROOT / 'sdkconfig.old'
+    suffix = 1
+    while backup.exists():
+        backup = PROJECT_ROOT / f'sdkconfig.old.{suffix}'
+        suffix += 1
+    sdkconfig.replace(backup)
+    log_warn(f'Moved existing sdkconfig to {backup.name} due to configuration change.')
+
+
+def save_project_config(config: ProjectConfig, *, clean_build: bool = True) -> Path:
+    if clean_build:
+        _clean_verified_build_dir()
+
+    info_path = PROJECT_ROOT / MODULE_INFO_REL_PATH
+    info_path.parent.mkdir(parents=True, exist_ok=True)
+    with info_path.open('w', encoding='utf-8') as f:
+        json.dump(config.to_dict(), f)
+
+    _backup_sdkconfig()
+    return info_path
+
+
+def _prompt_int(prompt: str, min_val: int, max_val: int) -> int:
+    try:
+        raw = input(prompt)
+    except EOFError as exc:
+        raise BuildError(
+            'Interactive input unavailable; please specify --platform, --module, and --silence '
+            f'with "{_prog()} config" or create build/module_info.json'
+        ) from exc
+    except KeyboardInterrupt as exc:
+        raise BuildError('Configuration cancelled by user') from exc
+
+    try:
+        val = int(raw.strip())
+    except ValueError as exc:
+        raise BuildError(f'Invalid index: "{raw}"') from exc
+    if val < min_val or val > max_val:
+        raise BuildError(f'Invalid index: {val} (expected range [{min_val},{max_val}])')
+    return val
+
+
+def prompt_project_config(
+    catalog: Catalog,
+    *,
+    platform: str | None = None,
+    module: str | None = None,
+    silence: int | None = None,
+) -> ProjectConfig:
+    platforms = list(catalog.keys())
+    if platform is not None:
+        chosen_platform = normalize_platform_name(platform)
+        if chosen_platform not in catalog:
+            valid = ', '.join(platforms)
+            raise BuildError(f'Unsupported platform: "{platform}". Valid platforms: {valid}')
+    else:
+        print('Platform name:')
+        for idx, name in enumerate(platforms, start=1):
+            print(f'{idx}. {name}')
+        chosen_platform = platforms[_prompt_int(f'choose(range[1,{len(platforms)}]):', 1, len(platforms)) - 1]
+
+    modules = catalog[chosen_platform]
+    module_names = list(modules.keys())
+    if module is not None:
+        chosen_module = module.strip().upper()
+        if chosen_module not in modules:
+            valid = ', '.join(module_names)
+            raise BuildError(f'Unsupported module "{module}" for {chosen_platform}. Valid modules: {valid}')
+    else:
+        print('\nModule name:')
+        for idx, name in enumerate(module_names, start=1):
+            desc = modules[name]
+            print(f'{idx}. {name}\t(Firmware description: {desc})' if desc else f'{idx}. {name}')
+        chosen_module = module_names[_prompt_int(f'choose(range[1,{len(module_names)}]):', 1, len(module_names)) - 1]
+
+    if silence is not None:
+        if isinstance(silence, bool) or silence not in (0, 1):
+            raise BuildError(f'Invalid silence value: {silence} (expected 0 or 1)')
+        chosen_silence = int(silence)
+    else:
+        print('\nEnable silence mode to remove some logs and reduce the firmware size?')
+        print('0. No')
+        print('1. Yes')
+        chosen_silence = _prompt_int('choose(range[0,1]):', 0, 1)
+
+    return ProjectConfig(chosen_platform, chosen_module, chosen_silence, modules[chosen_module])
+
+
+def resolve_project_config(catalog: Catalog, opts: CliOptions) -> ProjectConfig:
+    has_overrides = any(v is not None for v in (opts.platform, opts.module, opts.silence))
+    if opts.command != 'config' and not has_overrides:
+        existing = load_project_config(catalog)
+        if existing is not None:
+            return existing
+
+    config = prompt_project_config(
+        catalog,
+        platform=opts.platform,
+        module=opts.module,
+        silence=opts.silence,
+    )
+    save_project_config(config, clean_build=True)
+    return config
+
+
+# =============================================================================
+# Git, Mirror & Submodule Sync
+# =============================================================================
+
+def get_at_origin() -> str:
+    try:
+        return capture_cmd(['git', 'remote', 'get-url', 'origin'], cwd=PROJECT_ROOT, suppress_stderr=True).rstrip('/')
+    except (subprocess.CalledProcessError, OSError, UnicodeDecodeError):
+        pass
+    try:
+        remotes = capture_cmd(['git', 'remote', '-v'], cwd=PROJECT_ROOT, suppress_stderr=True).split()
         return remotes[1].rstrip('/') if len(remotes) >= 2 else ''
+    except (subprocess.CalledProcessError, OSError, UnicodeDecodeError):
+        return ''
 
-def at_sync_submodule(path, repo, ref, ref_type, commit, redirect):
-    at_origin = get_at_origin()
 
-    if redirect == 1 and at_origin in DEPRECATED_JIHULAB_ORIGINS:
-        if os.path.exists(path):
+def get_doc_target() -> str:
+    try:
+        branch = capture_cmd(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], cwd=PROJECT_ROOT, suppress_stderr=True)
+    except (subprocess.CalledProcessError, OSError, UnicodeDecodeError):
+        return 'latest'
+    return branch.replace('/', '-') if branch.startswith('release') else 'latest'
+
+
+def resolve_module_config_dir(config: ProjectConfig) -> Path:
+    module_dir = PROJECT_ROOT / 'module_config' / f'module_{config.module.lower()}'
+    return module_dir if module_dir.exists() else PROJECT_ROOT / 'module_config' / f'module_{config.target}_default'
+
+
+def parse_idf_version(idf_ver_file: Path) -> SubmoduleSpec:
+    if not idf_ver_file.is_file():
+        raise BuildError(f'File does not exist: {idf_ver_file}')
+
+    fields: dict[str, str] = {}
+    with idf_ver_file.open('r', encoding='utf-8') as f:
+        for raw_line in f:
+            line = raw_line.strip()
+            if not line or line.startswith('#'):
+                continue
+            key, sep, val = line.partition(':')
+            if sep and key.strip() in ('branch', 'tag', 'commit', 'repository'):
+                fields[key.strip()] = val.strip()
+
+    branch, tag = fields.get('branch', ''), fields.get('tag', '')
+    commit, repo = fields.get('commit', ''), fields.get('repository', '')
+    if branch and tag:
+        raise BuildError(f'idf branch and tag cannot both be defined in {idf_ver_file}')
+    if not branch and not tag:
+        raise BuildError(f'idf branch or tag must be defined in {idf_ver_file}')
+    if not commit:
+        raise BuildError(f'idf commit is not defined in {idf_ver_file}')
+    if not repo:
+        raise BuildError(f'idf repository is not defined in {idf_ver_file}')
+
+    return SubmoduleSpec(
+        path='esp-idf',
+        repo=repo,
+        ref=branch or tag,
+        ref_type='branch' if branch else 'tag',
+        commit=commit,
+        redirect=True,
+    )
+
+
+def parse_submodules(submodules_file: Path) -> tuple[list[SubmoduleSpec], list[str]]:
+    if not submodules_file.is_file():
+        return [], []
+
+    cfg = configparser.ConfigParser()
+    try:
+        cfg.read(submodules_file, encoding='utf-8')
+        specs: list[SubmoduleSpec] = []
+        macros: list[str] = []
+        for section in cfg.sections():
+            parts = section.split(maxsplit=1)
+            if len(parts) < 2:
+                raise BuildError(f'Invalid submodule section header: "{section}"')
+            name = parts[1].strip('"').strip("'").upper()
+            macros.append(f'AT_{name}_SUPPORT')
+            specs.append(SubmoduleSpec(
+                path=cfg[section]['path'],
+                repo=cfg[section]['url'],
+                ref=cfg[section]['branch'],
+                ref_type='branch',
+                commit=cfg[section]['commit'],
+                redirect=False,
+            ))
+    except (configparser.Error, OSError, UnicodeDecodeError, KeyError, IndexError) as exc:
+        raise BuildError(f'Failed to parse submodules "{submodules_file}": {exc}') from exc
+    return specs, macros
+
+
+def _cleanup_stale_git_files(base_dir: Path) -> None:
+    """Remove .git pointer files whose gitdir target no longer exists."""
+    for root, _dirs, files in os.walk(base_dir):
+        if '.git' not in files:
+            continue
+        git_file = Path(root) / '.git'
+        try:
+            content = git_file.read_text(encoding='utf-8').strip()
+            if not content.startswith('gitdir:'):
+                continue
+            gitdir_str = content[len('gitdir:'):].strip()
+            gitdir = Path(gitdir_str)
+            if not gitdir.is_absolute():
+                gitdir = Path(os.path.normpath(os.path.join(root, gitdir_str)))
+            if not gitdir.is_dir():
+                git_file.unlink()
+        except (OSError, UnicodeDecodeError) as exc:
+            log_debug(f'Ignored error inspecting {git_file}: {exc}')
+
+
+def sync_submodule(spec: SubmoduleSpec, origin: str) -> None:
+    sub_path = PROJECT_ROOT / spec.path
+    repo = spec.repo
+
+    if spec.redirect and origin in DEPRECATED_JIHULAB_ORIGINS:
+        if sub_path.exists():
             repo_name = os.path.basename(repo)
-            ESP_LOGW(
-                f'jihulab mirror is deprecated. Please update your remotes:\n'
-                f'  git remote set-url origin https://git.espressif.com.cn/espressif/esp-at.git\n'
-                f'  git -C {path} remote set-url origin https://git.espressif.com.cn/espressif/{repo_name}'
+            log_warn(
+                'jihulab mirror is deprecated. Please update your remotes:\n'
+                f'  git remote set-url origin {CN_MIRROR_URL}/esp-at.git\n'
+                f'  git -C {spec.path} remote set-url origin {CN_MIRROR_URL}/{repo_name}'
             )
         else:
-            ESP_LOGW(
-                'jihulab mirror is deprecated; redirecting to https://git.espressif.com.cn/espressif. '
-                'Please update your remote: git remote set-url origin https://git.espressif.com.cn/espressif/esp-at.git'
+            log_warn(
+                f'jihulab mirror is deprecated; redirecting to {CN_MIRROR_URL}. '
+                f'Please update your remote: git remote set-url origin {CN_MIRROR_URL}/esp-at.git'
             )
 
     new_clone = False
-    if not os.path.exists(path):
-        # clone repository
-        if at_origin in preset_origins:
-            if redirect == 1:
-                repo = '/'.join([preset_origins[at_origin]['preprocess'](), os.path.basename(repo)])
-
-        ESP_LOGI(f'Cloning into submodule:"{path}" from "{repo}" (This may take some time)..')
-        ret = subprocess.call(['git', 'clone', '-b', ref, repo, path])
-        if ret:
-            raise Exception('git clone failed')
+    if not sub_path.exists():
+        if spec.redirect and origin in CN_MIRROR_ORIGINS:
+            print(f'Redirect repository to {CN_MIRROR_URL}')
+            repo = f'{CN_MIRROR_URL}/{os.path.basename(repo)}'
+        log_info(f'Cloning into submodule:"{spec.path}" from "{repo}" (This may take some time)..')
+        run_cmd(['git', 'clone', '-b', spec.ref, repo, str(sub_path)], cwd=PROJECT_ROOT, error_msg='git clone failed')
         new_clone = True
 
-    rev_parse_head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=path).decode(encoding='utf-8').strip()
+    rev_parse_head = capture_cmd(['git', 'rev-parse', 'HEAD'], cwd=sub_path)
     need_update = False
-    if rev_parse_head != commit:
+    if rev_parse_head != spec.commit:
         need_update = True
-        ESP_LOGI(f'Synchronizing submodule:"{path}" from "{repo}" (This may take time)..')
+        log_info(f'Synchronizing submodule:"{spec.path}" from "{repo}" (This may take some time)..')
         print(f'old commit: {rev_parse_head}')
-        print(f'checkout commit: {commit}')
-        # fetch tag or branch only if commit not found
-        ret = subprocess.call(['git', 'log', '-1', commit], cwd=path)
-        if ret:
+        print(f'checkout commit: {spec.commit}')
+
+        has_commit = subprocess.call(
+            ['git', 'cat-file', '-e', f'{spec.commit}^{{commit}}'],
+            cwd=str(sub_path),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        ) == 0
+        if not has_commit:
             print('expected commit not found, fetching tag or branch..')
-            if ref_type == 'tag':
-                fetch_cmd = ['git', 'fetch', 'origin', 'tag', ref]
-            else:
-                fetch_cmd = ['git', 'fetch', 'origin', ref]
-            ret = subprocess.call(fetch_cmd, cwd=path)
-            if ret:
-                cmd_str = ' '.join(fetch_cmd)
-                raise Exception(f'git fetch failed! Please manually run:\r\ncd {path} && {cmd_str}')
-        checkout_cmd = ['git', 'checkout', '-q', commit, '--force']
-        ret = subprocess.call(checkout_cmd, cwd=path)
-        if ret:
-            cmd_str = ' '.join(checkout_cmd)
-            raise Exception(f'git checkout failed! Please manually run:\r\ncd {path} && {cmd_str}')
+            fetch_cmd = (
+                ['git', 'fetch', 'origin', 'tag', spec.ref]
+                if spec.ref_type == 'tag'
+                else ['git', 'fetch', 'origin', spec.ref]
+            )
+            fetch_str = ' '.join(fetch_cmd)
+            run_cmd(fetch_cmd, cwd=sub_path, error_msg=f'git fetch failed! Please manually run:\ncd {spec.path} && {fetch_str}')
+
+        checkout_cmd = ['git', 'checkout', '-q', spec.commit, '--force']
+        checkout_str = ' '.join(checkout_cmd)
+        run_cmd(checkout_cmd, cwd=sub_path, error_msg=f'git checkout failed! Please manually run:\ncd {spec.path} && {checkout_str}')
     else:
-        # check if submodules are properly initialized even when commit matches
+        status_cmd = ['git', 'submodule', 'status'] if spec.path == 'esp-idf' else ['git', 'submodule', 'status', '--recursive']
         try:
-            status_cmd = ['git', 'submodule', 'status'] if path == 'esp-idf' else ['git', 'submodule', 'status', '--recursive']
-            status_output = subprocess.check_output(
-                status_cmd,
-                cwd=path,
-                stderr=subprocess.DEVNULL,
-            ).decode(encoding='utf-8')
-            if any(line.lstrip().startswith('-') for line in status_output.splitlines()):
+            status_out = capture_cmd(status_cmd, cwd=sub_path, suppress_stderr=True)
+            if any(line.lstrip().startswith('-') for line in status_out.splitlines()):
                 need_update = True
-        except subprocess.CalledProcessError:
+        except (subprocess.CalledProcessError, OSError, UnicodeDecodeError):
             need_update = True
 
     if new_clone:
-        # init submodules for cloned repository
-        ret = subprocess.call(['git', 'submodule', 'init'], cwd=path)
-        if ret:
-            raise Exception('git submodule init failed')
-
-        if at_origin in preset_origins:
-            # redirect esp-idf submodules if esp-idf itself is redirected (just redirect one-level submodules currently)
-            if redirect and path == 'esp-idf':
-                preset_origins[at_origin]['postprocess'](path, None)
+        run_cmd(['git', 'submodule', 'init'], cwd=sub_path, error_msg='git submodule init failed')
 
     if need_update or new_clone:
         sync_cmd = ['git', 'submodule', 'sync']
-        ret = subprocess.call(sync_cmd, cwd=path)
-        if ret:
-            cmd_str = ' '.join(sync_cmd)
-            raise Exception(f'git submodule sync failed! Please manually run:\r\ncd {path} && {cmd_str}')
-        # esp-idf only requires first-level submodules; nested submodules (e.g. cmock/openthread) are unused and point directly to GitHub
-        if path == 'esp-idf':
-            update_cmd = ['git', 'submodule', 'update', '--init', '--force']
-        else:
-            update_cmd = ['git', 'submodule', 'update', '--init', '--recursive', '--force']
-        ret = subprocess.call(update_cmd, cwd=path)
-        if ret:
-            ESP_LOGW('Submodule update failed, cleaning up stale gitdir references and retrying..')
-            # find and remove .git files with broken gitdir references (not .git directories)
-            for root, dirs, files in os.walk(path):
-                if '.git' in files:
-                    git_file = os.path.join(root, '.git')
-                    try:
-                        with open(git_file, 'r') as f:
-                            content = f.read().strip()
-                        if content.startswith('gitdir:'):
-                            gitdir = content[len('gitdir:'):].strip()
-                            if not os.path.isabs(gitdir):
-                                gitdir = os.path.normpath(os.path.join(root, gitdir))
-                            if not os.path.isdir(gitdir):
-                                os.remove(git_file)
-                    except Exception:
-                        pass
-            ret = subprocess.call(update_cmd, cwd=path)
-            if ret:
-                cmd_str = ' '.join(update_cmd)
-                raise Exception(f'git submodule update failed! Please manually run:\r\ncd {path} && {cmd_str}')
+        run_cmd(sync_cmd, cwd=sub_path, error_msg=f'git submodule sync failed! Please manually run:\ncd {spec.path} && git submodule sync')
+        # esp-idf only requires first-level submodules; nested submodules (e.g. cmock/openthread)
+        # are unused and point directly to GitHub
+        update_cmd = (
+            ['git', 'submodule', 'update', '--init', '--force']
+            if spec.path == 'esp-idf'
+            else ['git', 'submodule', 'update', '--init', '--recursive', '--force']
+        )
+        if run_cmd(update_cmd, cwd=sub_path) != 0:
+            log_warn('Submodule update failed, cleaning up stale gitdir references and retrying..')
+            _cleanup_stale_git_files(sub_path)
+            update_str = ' '.join(update_cmd)
+            run_cmd(update_cmd, cwd=sub_path, error_msg=f'git submodule update failed! Please manually run:\ncd {spec.path} && {update_str}')
 
-    use_commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=path).decode(encoding='utf-8').strip()
-    ESP_LOGI(f'Submodule "{path}" is using commit: {use_commit}')
-
-def at_parse_idf_version(idf_ver_file, pairs):
-    if not os.path.exists(idf_ver_file):
-        ESP_LOGE(f'File does not exist: {idf_ver_file}')
-        sys.exit(2)
-
-    branch = ''
-    tag = ''
-    commit = ''
-    repo = ''
-    with open(idf_ver_file) as f:
-        for line in f.readlines():
-            index = line.strip().find('branch:')
-            if index >= 0:
-                branch = line[index + len('branch:'):].rstrip('\n')
-                continue
-            index = line.strip().find('tag:')
-            if index >= 0:
-                tag = line[index + len('tag:'):].rstrip('\n')
-                continue
-            index = line.strip().find('commit:')
-            if index >= 0:
-                commit = line[index + len('commit:'):].rstrip('\n')
-                continue
-            index = line.strip().find('repository:')
-            if index >= 0:
-                repo = line[index + len('repository:'):].rstrip('\n')
-                continue
-
-    if branch and tag:
-        sys.exit('ERROR: idf branch and tag cannot both be defined')
-    if not branch and not tag:
-        sys.exit('ERROR: idf branch or tag must be defined')
-    if len(commit) <= 0:
-        sys.exit('ERROR: idf commit is not defined')
-    if len(repo) <= 0:
-        sys.exit('ERROR: idf url is not defined')
-
-    if branch:
-        pairs.append(('esp-idf', repo, branch, 'branch', commit, 1))
-    else:
-        pairs.append(('esp-idf', repo, tag, 'tag', commit, 1))
-
-def at_parse_submodules(submodules_file, pairs):
-    import configparser
-    if not os.path.exists(submodules_file):
-        return None
-    config = configparser.ConfigParser()
-    config.read(submodules_file)
-    for item in config.sections():
-        at_macro_pairs.append('AT_' + item.split()[1].strip('"').upper() + '_SUPPORT')
-        pairs.append((config[item]['path'], config[item]['url'], config[item]['branch'], 'branch', config[item]['commit'], 0))
-
-def at_submodules_update(platform, module):
-    config_dir = os.path.join(os.getcwd(), 'module_config', f'module_{module.lower()}')
-    if not os.path.exists(config_dir):
-        config_dir = os.path.join(os.getcwd(), 'module_config', f'module_{platform.lower()}_default')
-
-    pairs = []
-    ext_module_cfg = os.environ.get('AT_EXT_MODULE_CFG')
-    if ext_module_cfg and os.path.exists(os.path.join(ext_module_cfg, 'IDF_VERSION')):
-        idf_ver_file = os.path.join(ext_module_cfg, 'IDF_VERSION')
-    else:
-        idf_ver_file = os.path.join(config_dir, 'IDF_VERSION')
-    at_parse_idf_version(idf_ver_file, pairs)
-
-    try:
-        if ext_module_cfg and os.path.exists(os.path.join(ext_module_cfg, 'submodules')):
-            submodules_file = os.path.join(ext_module_cfg, 'submodules')
-        else:
-            submodules_file = os.path.join(config_dir, 'submodules')
-        at_parse_submodules(submodules_file, pairs)
-    except Exception as e:
-        ESP_LOGE(f'Failed to parse submodules:"{submodules_file}" ({e})')
-        sys.exit(2)
-
-    for path, repo, ref, ref_type, commit, redirect in list(filter(None, pairs)):
-        at_sync_submodule(path, repo, ref, ref_type, commit, redirect)
-
-    ESP_LOGI('submodules check completed for updates.')
-
-def get_idf_python():
-    idf_python_env_path = os.environ.get('IDF_PYTHON_ENV_PATH')
-    if idf_python_env_path:
-        if sys.platform == 'win32':
-            py_exe = os.path.join(idf_python_env_path, 'Scripts', 'python.exe')
-        else:
-            py_exe = os.path.join(idf_python_env_path, 'bin', 'python')
-        if os.path.exists(py_exe):
-            return py_exe
-    return None
-
-def get_python():
-    return get_idf_python() or sys.executable
-
-def at_patch_external_if_config(chip):
-    ext_module_cfg = os.environ.get('AT_EXT_MODULE_CFG')
-    patch_dir = os.path.join(ext_module_cfg, 'patch') if ext_module_cfg and os.path.exists(os.path.join(ext_module_cfg, 'patch')) else None
-    patch_tool = os.path.join(os.getcwd(), 'tools', 'patch.py')
-    if patch_dir is not None and os.path.exists(patch_tool):
-        cmd = [get_python(), patch_tool, patch_dir, chip, 'before_sdkconfig']
-        if subprocess.call(cmd):
-            raise Exception('apply external patches failed.')
-        ESP_LOGI('external patches check completed for updates.')
-
-def build_project(platform_name, module_name, silence, build_args):
-    tool = os.path.join('esp-idf', 'tools', 'idf.py')
-    env = os.environ.copy()
-    for item in at_macro_pairs:
-        env[item] = item
-    env['ESP_AT_PROJECT_PLATFORM'] = f'PLATFORM_{platform_name}'
-    env['ESP_AT_MODULE_NAME'] = module_name
-    env['ESP_AT_PROJECT_PATH'] = os.getcwd()
-    env['SILENCE'] = str(silence)
-
-    extra_args = build_args.split() if isinstance(build_args, str) else list(build_args)
-    cmd = [get_python(), tool, f'-DIDF_TARGET={platform_name.lower()}'] + extra_args
-    ret = subprocess.call(cmd, env=env)
-    if ret:
-        raise Exception('idf.py build failed')
-
-    flash_args_file = os.path.join('build', 'flash_project_args')
-    if os.path.exists(flash_args_file):
-        with open(flash_args_file, 'r') as rd_f:
-            with open(os.path.join('build', 'download.config'), 'w') as wr_f:
-                data = rd_f.read().splitlines()
-                wr_f.write(' '.join(data))
-
-def _is_csv_comment_or_empty(row):
-    return (not row) or (not row[0].strip()) or row[0].lstrip().startswith('#')
+    use_commit = capture_cmd(['git', 'rev-parse', 'HEAD'], cwd=sub_path)
+    log_info(f'Submodule "{spec.path}" is using commit: {use_commit}')
 
 
-def get_param_data_info(source_file, sheet_name):
-    import csv
-    filename, filetype = os.path.splitext(source_file)
-    if filetype == '.csv':
-        with open(source_file) as f:
-            param_data_list = [row for row in csv.reader(f) if not _is_csv_comment_or_empty(row)]
-
-    else:
-        print('The file type is not supported.')
-        exit()
-
-    return param_data_list
+def _config_file(config_dir: Path, filename: str) -> Path:
+    ext = os.environ.get('AT_EXT_MODULE_CFG')
+    if ext and (Path(ext) / filename).exists():
+        return Path(ext) / filename
+    return config_dir / filename
 
 
-def get_platform_and_module_lists():
-    platform_lists = {}
-    data_lists = get_param_data_info(
-        os.path.join('components', 'customized_partitions', 'raw_data', 'factory_param', 'factory_param_data.csv'), 'Param_Data')
+def sync_all_submodules(config: ProjectConfig, origin: str, *, skip_sync: bool = False) -> list[str]:
+    config_dir = resolve_module_config_dir(config)
+    idf_spec = parse_idf_version(_config_file(config_dir, 'IDF_VERSION'))
+    extra_specs, macros = parse_submodules(_config_file(config_dir, 'submodules'))
 
-    headers = data_lists[0]
+    if skip_sync:
+        log_info('Skipping submodule synchronization (--no-sync).')
+        return macros
 
-    nrows = len(data_lists)
-    ncols = len(data_lists[0])
-    platform_index = ncols
-    module_name_index = ncols
-    description_index = ncols
-    for i in range(ncols):  # get platform index
-        if headers[i] == 'platform':
-            platform_index = i
-            break
-
-    for i in range(ncols):  # get module name index
-        if headers[i] == 'module_name':
-            module_name_index = i
-            break
-
-    for i in range(ncols):  # get description index
-        if headers[i] == 'description':
-            description_index = i
-            break
-
-    if platform_index == ncols:
-        sys.exit('ERROR: Not found platform in header.')
-
-    if module_name_index == ncols:
-        sys.exit('ERROR: Not found module name in header.')
-
-    if description_index == ncols:
-        sys.exit('ERROR: Not found description in header.')
-
-    for row in range(1, nrows):  # skip header
-        data_list = data_lists[row]
-        modules = []
-
-        platform_name = data_list[platform_index].upper()
-        module_name = data_list[module_name_index].upper()
-        module_info = {'module_name': module_name, 'description': data_list[description_index]}
-        if platform_name in platform_lists:
-            platform_lists[platform_name].append(module_info)
-        else:
-            platform_lists[platform_name] = [module_info]
-
-    return platform_lists
+    for spec in (idf_spec, *extra_specs):
+        sync_submodule(spec, origin)
+    log_info('submodules check completed for updates.')
+    return macros
 
 
-def choose_project_config():
-    info = {}
-    info_lists = get_platform_and_module_lists()
-    platform_lists = list(info_lists.keys())
-    module_info_file = os.path.join('build', 'module_info.json')
-    if os.path.exists(module_info_file):
-        with open(module_info_file, 'r') as f:
-            info = json.load(f)
-            if not 'platform' in info or not 'module' in info or not 'silence' in info:
-                sys.exit(f'"{module_info_file}" configuration error, please delete and reconfigure it')
-            platform_name = info['platform']
-            module_name = info['module']
+# =============================================================================
+# Prerequisites & ESP-IDF Environment
+# =============================================================================
 
-            if not platform_name in info_lists:
-                sys.exit(f'"{module_info_file}" configuration error, please delete and reconfigure it')
-
-            # get module_info
-            found = False
-            for index, module in enumerate(info_lists[platform_name]):
-                if module_name == module['module_name']:
-                    found = True
-                    break
-
-            if not found:
-                sys.exit(f'"{module_info_file}" configuration error, please delete and reconfigure it')
-
-            if info['silence'] != 0 and info['silence'] != 1:
-                sys.exit(f'"{module_info_file}" configuration error, please delete and reconfigure it')
-
-            return platform_name.replace('PLATFORM_', ''), module_name, info['silence']
-
-    print('Platform name:')
-    for i, platform in enumerate(platform_lists):
-        print(f'{i + 1}. {platform}')
-
-    platform_index = input(f'choose(range[1,{i + 1}]):')
-
-    if (not platform_index.isdigit()) or (int(platform_index) - 1 > i):
-        sys.exit('Invalid index')
-
-    print('\r\nModule name:')
-    platform_name = platform_lists[int(platform_index) - 1]
-    info['platform'] = platform_name
-
-    for i, module in enumerate(info_lists[platform_name]):
-        mod_name = module['module_name']
-        mod_desc = module['description']
-        if len(mod_desc) > 0:
-            print(f'{i + 1}. {mod_name}\t(Firmware description: {mod_desc})')
-        else:
-            print(f'{i + 1}. {mod_name}')
-    module_index = input(f'choose(range[1,{i + 1}]):')
-
-    if (not module_index.isdigit()) or (int(module_index) - 1 > i):
-        sys.exit('Invalid index')
-
-    module_name = info_lists[platform_name][int(module_index) - 1]['module_name']
-    module = info_lists[platform_name][int(module_index) - 1]
-    info['module'] = module_name
-    info['description'] = module['description']
-
-    print('\r\nEnable silence mode to remove some logs and reduce the firmware size?')
-    print('0. No')
-    print('1. Yes')
-    silence_index = input('choose(range[0,1]):')
-
-    if not silence_index.isdigit():
-        sys.exit('Invalid index')
-
-    if int(silence_index) == 0:
-        info['silence'] = 0
-    elif int(silence_index) == 1:
-        info['silence'] = 1
-    else:
-        sys.exit('Invalid index')
-
-    res = json.dumps(info)
-    if not os.path.exists('build'):
-        os.mkdir('build')
-
-    with open(module_info_file, 'w+') as f:
-        f.write(res)
-
-    if os.path.exists('sdkconfig'):
-        os.remove('sdkconfig')
-
-    return platform_name.replace('PLATFORM_', ''), module_name, info['silence']
-
-def reset_conflicting_env_variables():
-    # Clear conflicting ESP-IDF/Python env vars from EIM or external shells while preserving IDF_TOOLS_PATH
+def reset_conflicting_env_variables(env: MutableMapping[str, str] | None = None) -> None:
+    """Clear conflicting ESP-IDF/Python env vars while preserving IDF_TOOLS_PATH."""
+    target_env = os.environ if env is None else env
     for var in CONFLICTING_IDF_ENV_VARS:
-        os.environ.pop(var, None)
+        target_env.pop(var, None)
 
-def setup_env_variables(from_install=False):
-    ESP_LOGI('Ready to set up environment variables..')
-    print(f'sys.platform is {sys.platform}')
 
-    # clear stale IDF/Python variables before exporting this project's ESP-IDF environment
-    reset_conflicting_env_variables()
+def get_idf_python(env: Mapping[str, str] | None = None) -> str | None:
+    idf_py_dir = (os.environ if env is None else env).get('IDF_PYTHON_ENV_PATH')
+    if not idf_py_dir:
+        return None
+    py_exe = Path(idf_py_dir) / ('Scripts/python.exe' if sys.platform == 'win32' else 'bin/python')
+    return str(py_exe) if py_exe.exists() else None
 
-    # set IDF_PATH
-    idf_path = os.path.join(os.getcwd(), 'esp-idf')
-    os.environ['IDF_PATH'] = idf_path
 
-    if sys.platform == 'win32':
-        os.environ.setdefault('PYTHONNOUSERSITE', 'True')
-
-    install_cmd = 'python build.py install' if sys.platform == 'win32' else './build.py install'
-
-    # get ESP-IDF environment variables
-    cmd = [sys.executable, os.path.join('esp-idf', 'tools', 'idf_tools.py'), 'export', '--format=key-value']
-    export_env = os.environ.copy()
-    export_env['PYTHONIOENCODING'] = 'utf-8'
-    export_env['PYTHONUTF8'] = '1'
-    try:
-        export_str = subprocess.check_output(cmd, env=export_env).decode('utf-8')
-    except Exception as e:
-        if from_install:
-            raise Exception(f'Failed to export ESP-IDF environment ({e}); refusing to fall back to system Python')
-        raise Exception(f'Failed to export ESP-IDF environment ({e}). Please run "{install_cmd}" first.')
-
-    # extract each idf env variables and set them to system env variables
+def apply_idf_export_output(export_str: str, env: MutableMapping[str, str], *, platform: str = sys.platform) -> None:
+    delimiter = ';' if platform == 'win32' else ':'
     for line in export_str.splitlines():
         if '=' not in line:
             continue
         key, value = line.split('=', 1)
         if key == 'PATH':
-            current_path = os.environ.get('PATH', '')
-            if sys.platform == 'win32' and '%PATH%' in value:
+            current_path = env.get('PATH', '')
+            if platform == 'win32' and '%PATH%' in value:
                 value = value.replace('%PATH%', current_path)
-            elif sys.platform != 'win32' and '$PATH' in value:
+            elif platform != 'win32' and '$PATH' in value:
                 value = value.replace('$PATH', current_path)
             elif current_path:
-                value = value + sys_delimiter + current_path
-        os.environ[key] = value
+                value = f'{value}{delimiter}{current_path}'
+        env[key] = value
 
-    env_path = os.environ.get('PATH')
-    idf_python_env_path = os.environ.get('IDF_PYTHON_ENV_PATH')
-    print(f'PATH is {env_path}')
-    print(f'IDF_PYTHON_ENV_PATH is {idf_python_env_path}')
 
-    py_env_path = get_idf_python()
-    if not py_env_path:
-        if from_install:
-            raise Exception('ESP-IDF python environment was not exported properly; refusing to install packages into system Python')
-        raise Exception(f'ESP-IDF python environment not found. Please run "{install_cmd}" first.')
-    return py_env_path
+def setup_env_variables(*, from_install: bool = False, quiet: bool = False) -> str:
+    if not quiet:
+        log_info('Ready to set up environment variables..')
+    log_debug(f'sys.platform is {sys.platform}')
 
-def install_compilation_env(target):
-    # set IDF_PATH explicitly for idf_tools.py
-    os.environ['IDF_PATH'] = os.path.join(os.getcwd(), 'esp-idf')
-
+    reset_conflicting_env_variables()
+    idf_path = PROJECT_ROOT / 'esp-idf'
+    os.environ['IDF_PATH'] = str(idf_path)
     if sys.platform == 'win32':
         os.environ.setdefault('PYTHONNOUSERSITE', 'True')
 
-    if get_at_origin() in preset_origins and not os.environ.get('IDF_GITHUB_ASSETS'):
-        os.environ['IDF_GITHUB_ASSETS'] = 'dl.espressif.cn/github_assets'
-        ESP_LOGI('Using Espressif China mirror for IDF_GITHUB_ASSETS: dl.espressif.cn/github_assets')
+    install_cmd = f'{_prog()} install'
+    idf_tools = idf_path / 'tools' / 'idf_tools.py'
+    if not idf_tools.is_file():
+        raise BuildError(f'ESP-IDF tools script not found at "{idf_tools}". Please run "{install_cmd}" first.')
 
-    # set up ESP-IDF tools
-    ESP_LOGI('Ready to set up ESP-IDF tools..')
-    idf_tools = os.path.join('esp-idf', 'tools', 'idf_tools.py')
-    ret = subprocess.call([sys.executable, idf_tools, 'install-python-env'])
-    if ret:
-        raise Exception('set up ESP-IDF python-env failed')
-    ret = subprocess.call([sys.executable, idf_tools, 'install', '--targets', target])
-    if ret:
-        raise Exception('set up ESP-IDF toolchains failed')
-
-    # set up environment variables
-    py_env_path = setup_env_variables(from_install=True)
-
-    # install ESP-AT python packages into the ESP-IDF python environment
-    ESP_LOGI('Ready to install ESP-AT python packages..')
-    ret = subprocess.call([py_env_path, '-m', 'pip', 'install', '-r', 'requirements.txt'])
-    if ret:
-        raise Exception('install ESP-AT python packages failed!')
-
-    cmd_prefix = 'python ' if sys.platform == 'win32' else './'
-    print(f'\r\nAll done! You can now run:\r\n\r\n  {cmd_prefix}build.py build\r\n')
-
-LINUX_PREREQ_CMDS = {
-    'apt-get': 'sudo apt-get install git wget flex bison gperf python3 python3-pip python3-venv python3-setuptools cmake ninja-build ccache libffi-dev libssl-dev dfu-util libusb-1.0-0',
-    'dnf': 'sudo dnf install git wget flex bison gperf python3 python3-pip python3-setuptools cmake ninja-build ccache dfu-util libusbx',
-    'yum': 'sudo yum install git wget flex bison gperf python3 python3-pip python3-setuptools cmake ninja-build ccache dfu-util libusbx',
-    'pacman': 'sudo pacman -S --needed gcc git make flex bison gperf python python-pip python-setuptools cmake ninja ccache dfu-util libusb',
-}
-
-def detect_linux_package_manager():
-    os_id = ''
-    id_like = ''
+    export_env = os.environ.copy()
+    export_env['PYTHONIOENCODING'] = 'utf-8'
+    export_env['PYTHONUTF8'] = '1'
     try:
-        with open('/etc/os-release') as f:
+        export_str = capture_cmd(
+            [sys.executable, str(idf_tools), 'export', '--format=key-value'],
+            cwd=PROJECT_ROOT,
+            env=export_env,
+        )
+    except (subprocess.CalledProcessError, OSError, UnicodeDecodeError) as exc:
+        if from_install:
+            raise BuildError(f'Failed to export ESP-IDF environment ({exc}); refusing to fall back to system Python') from exc
+        raise BuildError(f'Failed to export ESP-IDF environment ({exc}). Please run "{install_cmd}" first.') from exc
+
+    apply_idf_export_output(export_str, os.environ)
+    env_path = os.environ.get('PATH')
+    idf_py_dir = os.environ.get('IDF_PYTHON_ENV_PATH')
+    log_debug(f'PATH is {env_path}')
+    log_debug(f'IDF_PYTHON_ENV_PATH is {idf_py_dir}')
+
+    py_exe = get_idf_python()
+    if not py_exe:
+        if from_install:
+            raise BuildError('ESP-IDF python environment was not exported properly; refusing to install packages into system Python')
+        raise BuildError(f'ESP-IDF python environment not found. Please run "{install_cmd}" first.')
+    return py_exe
+
+
+def install_compilation_env(target: str, origin: str) -> None:
+    idf_path = PROJECT_ROOT / 'esp-idf'
+    os.environ['IDF_PATH'] = str(idf_path)
+    if sys.platform == 'win32':
+        os.environ.setdefault('PYTHONNOUSERSITE', 'True')
+
+    if origin in CN_MIRROR_ORIGINS and not os.environ.get('IDF_GITHUB_ASSETS'):
+        os.environ['IDF_GITHUB_ASSETS'] = CN_GITHUB_ASSETS
+        log_info(f'Using Espressif China mirror for IDF_GITHUB_ASSETS: {CN_GITHUB_ASSETS}')
+
+    log_info('Ready to set up ESP-IDF tools..')
+    idf_tools = str(idf_path / 'tools' / 'idf_tools.py')
+    run_cmd([sys.executable, idf_tools, 'install-python-env'], cwd=PROJECT_ROOT, error_msg='set up ESP-IDF python-env failed')
+    run_cmd([sys.executable, idf_tools, 'install', '--targets', target], cwd=PROJECT_ROOT, error_msg='set up ESP-IDF toolchains failed')
+
+    py_exe = setup_env_variables(from_install=True)
+    log_info('Ready to install ESP-AT python packages..')
+    run_cmd([py_exe, '-m', 'pip', 'install', '-r', str(PROJECT_ROOT / 'requirements.txt')], cwd=PROJECT_ROOT, error_msg='install ESP-AT python packages failed!')
+    print(f'\nAll done! You can now run:\n\n  {_prog()} build\n')
+
+
+def detect_linux_package_manager(os_release_path: Path = Path('/etc/os-release')) -> str | None:
+    os_id = id_like = ''
+    try:
+        with os_release_path.open('r', encoding='utf-8') as f:
             for line in f:
                 if line.startswith('ID='):
                     os_id = line.split('=', 1)[1].strip().strip('"').lower()
                 elif line.startswith('ID_LIKE='):
                     id_like = line.split('=', 1)[1].strip().strip('"').lower()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         pass
 
-    hint = ' '.join((os_id, id_like))
+    hint = f'{os_id} {id_like}'
     if any(name in hint for name in ('debian', 'ubuntu')):
-        candidates = ('apt-get',)
+        candidates: tuple[str, ...] = ('apt-get',)
     elif any(name in hint for name in ('fedora', 'rhel', 'centos', 'rocky', 'alma')):
         candidates = ('dnf', 'yum')
     elif 'arch' in hint:
@@ -603,91 +795,287 @@ def detect_linux_package_manager():
     else:
         candidates = ('apt-get', 'dnf', 'yum', 'pacman')
 
-    for pkg_mgr in candidates:
-        if shutil.which(pkg_mgr):
-            return pkg_mgr
-    return None
+    return next((mgr for mgr in candidates if shutil.which(mgr)), None)
 
-def install_prerequisites():
-    # install ESP-IDF prerequisites
-    ESP_LOGI('Ready to install ESP-IDF prerequisites..')
-    cmd = ''
+
+def install_prerequisites() -> None:
+    log_info('Ready to install ESP-IDF prerequisites..')
+    cmd: tuple[str, ...] | None = None
     if sys.platform == 'linux':
         pkg_mgr = detect_linux_package_manager()
-        cmd = LINUX_PREREQ_CMDS.get(pkg_mgr)
+        cmd = LINUX_PREREQ_CMDS.get(pkg_mgr) if pkg_mgr else None
         if not cmd:
-            manual_cmds = '\n'.join(f'  - {v}' for v in LINUX_PREREQ_CMDS.values())
-            raise Exception(f'unsupported Linux package manager. Please install ESP-IDF prerequisites manually by running one of the following commands:\n{manual_cmds}')
-        ESP_LOGI(f'Using package manager: {pkg_mgr}')
+            manual = '\n'.join('  - ' + ' '.join(v) for v in LINUX_PREREQ_CMDS.values())
+            raise BuildError(f'unsupported Linux package manager. Please install ESP-IDF prerequisites manually:\n{manual}')
+        log_info(f'Using package manager: {pkg_mgr}')
     elif sys.platform == 'darwin':
-        cmd = 'brew install cmake ninja dfu-util ccache python3'
+        cmd = MACOS_PREREQ_CMD
     elif sys.platform == 'win32':
-        print('Skipping OS package installation on Windows; please ensure Git and Python 3.11 or later are installed. build.py will set up ESP-IDF tools and Python environment.')
+        print(
+            'Skipping OS package installation on Windows; please ensure Git and Python 3.11 '
+            'or later are installed. build.py will set up ESP-IDF tools and Python environment.'
+        )
     else:
-        raise Exception(f'unsupported platform: {sys.platform} till now.')
+        raise BuildError(f'unsupported platform: {sys.platform} till now.')
 
     if cmd and not os.environ.get('HAS_IDF_PREREQUISITES'):
-        ret = subprocess.call(cmd, shell=True)
-        if ret:
-            raise Exception(f'install prerequisites failed! Please manually run:\r\n{cmd}')
+        cmd_str = ' '.join(cmd)
+        run_cmd(cmd, error_msg=f'install prerequisites failed! Please manually run:\n{cmd_str}')
 
-def get_doc_target():
-    command = ['git', 'rev-parse', '--abbrev-ref', 'HEAD']
+
+# =============================================================================
+# Patch & Build Execution
+# =============================================================================
+
+def apply_external_patches(chip: str, py_exe: str) -> None:
+    ext = os.environ.get('AT_EXT_MODULE_CFG')
+    if not ext:
+        return
+    patch_dir = Path(ext) / 'patch'
+    patch_tool = PROJECT_ROOT / 'tools' / 'patch.py'
+    if patch_dir.exists() and patch_tool.is_file():
+        run_cmd([py_exe, str(patch_tool), str(patch_dir), chip, 'before_sdkconfig'], cwd=PROJECT_ROOT, error_msg='apply external patches failed.')
+        log_info('external patches check completed for updates.')
+
+
+def run_idf_py(config: ProjectConfig, macros: Sequence[str], idf_args: Sequence[str], py_exe: str) -> None:
+    tool = PROJECT_ROOT / 'esp-idf' / 'tools' / 'idf.py'
+    env = os.environ.copy()
+    for macro in macros:
+        env[macro] = macro
+    env['ESP_AT_PROJECT_PLATFORM'] = config.platform
+    env['ESP_AT_MODULE_NAME'] = config.module
+    env['ESP_AT_PROJECT_PATH'] = str(PROJECT_ROOT)
+    env['SILENCE'] = str(config.silence)
+
+    run_cmd([py_exe, str(tool), f'-DIDF_TARGET={config.target}', *idf_args], cwd=PROJECT_ROOT, env=env, error_msg='idf.py build failed')
+
+    flash_args = PROJECT_ROOT / 'build' / 'flash_project_args'
+    if flash_args.is_file():
+        data = flash_args.read_text(encoding='utf-8').splitlines()
+        (PROJECT_ROOT / 'build' / 'download.config').write_text(' '.join(data), encoding='utf-8')
+
+
+# =============================================================================
+# CLI Parsing & Command Handlers
+# =============================================================================
+
+def format_help() -> str:
+    prog = _prog()
+    return (
+        f'Usage:\n'
+        f'  {prog} [build.py options] <command> [args...]\n'
+        f'  {prog} [build.py options] [--] <idf.py args...>\n\n'
+        'ESP-AT commands:\n'
+        '  install              Install OS prerequisites, sync submodules, and set up ESP-IDF tools\n'
+        '  config               Configure platform/module/silence in build/module_info.json\n'
+        '  info                 Show current project configuration and ESP-IDF version status\n'
+        '  <idf.py command>     Forward commands directly to idf.py (e.g. build, menuconfig, flash)\n\n'
+        'build.py options:\n'
+        '  --platform NAME      Set target platform with config/install (e.g. esp32c3)\n'
+        '  --module NAME        Set module name with config/install (e.g. MINI-1)\n'
+        '  --silence {0,1}      Set silence mode with config/install (0=disabled, 1=enabled)\n'
+        '  --no-sync            Skip git submodule synchronization\n'
+        '  -v, --verbose        Enable verbose output for both build.py and idf.py\n'
+        '  -h, --help           Show help for both build.py and idf.py (when installed)\n\n'
+        'Examples:\n'
+        f'  {prog} install\n'
+        f'  {prog} config --platform esp32c3 --module MINI-1 --silence 0\n'
+        f'  {prog} info\n'
+        f'  {prog} build\n'
+        f'  {prog} --no-sync build\n'
+        f'  {prog} -v build\n'
+        f'  {prog} -p /dev/ttyUSB0 flash\n'
+    )
+
+
+def _consume_option_value(argv: Sequence[str], index: int, opt: str, hint: str = '') -> tuple[str, int]:
+    token = argv[index]
+    suffix = f' {hint}' if hint else ''
+    if '=' in token:
+        val = token.split('=', 1)[1]
+        if not val:
+            raise BuildError(f'Option {opt} requires a value{suffix}')
+        return val, index + 1
+    if index + 1 >= len(argv) or argv[index + 1].startswith('-'):
+        raise BuildError(f'Option {opt} requires a value{suffix}')
+    return argv[index + 1], index + 2
+
+
+def parse_cli_args(argv: Sequence[str]) -> CliOptions:
+    command: str | None = None
+    idf_args: list[str] = []
+    shared_flags: list[str] = []
+    platform: str | None = None
+    module: str | None = None
+    silence: int | None = None
+    no_sync = verbose = show_help = False
+
+    i, n = 0, len(argv)
+    while i < n:
+        token = argv[i]
+        if token == '--':
+            if command is not None:
+                raise BuildError(f'Unexpected "--" after "{command}" command')
+            idf_args = list(argv[i + 1:])
+            break
+        if token in ('-h', '--help'):
+            show_help = True
+            i += 1
+        elif token == '--no-sync':
+            no_sync = True
+            i += 1
+        elif token in SHARED_VERBOSE_FLAGS:
+            verbose = True
+            shared_flags.append(token)
+            i += 1
+        elif token == '--platform' or token.startswith('--platform='):
+            platform, i = _consume_option_value(argv, i, '--platform')
+        elif token == '--module' or token.startswith('--module='):
+            module, i = _consume_option_value(argv, i, '--module')
+        elif token == '--silence' or token.startswith('--silence='):
+            raw, i = _consume_option_value(argv, i, '--silence', '(0 or 1)')
+            if raw.strip() not in ('0', '1'):
+                raise BuildError(f'Invalid --silence value "{raw}" (expected 0 or 1)')
+            silence = int(raw.strip())
+        elif command is None and token in BUILD_SUBCOMMANDS:
+            command = token
+            i += 1
+        elif command is not None:
+            raise BuildError(f'Unexpected argument "{token}" for "{command}" command')
+        else:
+            idf_args = list(argv[i:])
+            break
+
+    # Shared flags (-v/--verbose) apply to both build.py and idf.py
+    if command is None and idf_args:
+        if any(arg in SHARED_VERBOSE_FLAGS for arg in idf_args):
+            verbose = True
+        if shared_flags:
+            idf_args = [*shared_flags, *idf_args]
+
+    return CliOptions(command, tuple(idf_args), platform, module, silence, no_sync, verbose, show_help)
+
+
+def show_idf_help_if_available(extra_args: Sequence[str] = ()) -> int:
+    idf_tool = PROJECT_ROOT / 'esp-idf' / 'tools' / 'idf.py'
+    if not idf_tool.is_file():
+        print(f'\n(ESP-IDF is not installed yet; run "{_prog()} install" to also show idf.py help.)')
+        return 0
     try:
-        result = subprocess.check_output(command).decode().strip()
-    except Exception as e:
-        raise Exception(f'cannot fetch the branch name: {e}')
-    if not result.startswith('release'):
-        return 'latest'
-    return result.replace('/', '-')
+        py_exe = setup_env_variables(quiet=True)
+    except BuildError:
+        print(f'\n(ESP-IDF Python environment is not ready; run "{_prog()} install" to also show idf.py help.)')
+        return 0
+    print('\n--- idf.py --help ---\n', flush=True)
+    return run_cmd([py_exe, str(idf_tool), '--help', *extra_args], cwd=PROJECT_ROOT)
 
-"""
-TODOs:
-  1. optimise ESP-IDF clone and version update workflow
-  2. optimise ESP-AT and ESP-IDF tools/packages install workflow
-"""
-def main():
+
+def handle_info_command(catalog: Catalog) -> None:
+    config = load_project_config(catalog)
+    if config is None:
+        print(
+            f'Project is not configured yet (missing {MODULE_INFO_REL_PATH}).\n'
+            f'Run "{_prog()} config" or "{_prog()} install" to configure.'
+        )
+        return
+
+    config_dir = resolve_module_config_dir(config)
+    ext = os.environ.get('AT_EXT_MODULE_CFG')
+    try:
+        idf_spec = parse_idf_version(_config_file(config_dir, 'IDF_VERSION'))
+        expected_idf = f'{idf_spec.ref} ({idf_spec.ref_type}) @ {idf_spec.commit}'
+    except BuildError as exc:
+        expected_idf = f'error ({exc})'
+
+    idf_dir = PROJECT_ROOT / 'esp-idf'
+    if not idf_dir.exists():
+        current_idf = 'not cloned'
+    else:
+        current_idf = 'unknown (not a git repository)'
+        try:
+            toplevel = capture_cmd(['git', 'rev-parse', '--show-toplevel'], cwd=idf_dir, suppress_stderr=True)
+            if Path(toplevel).resolve() == idf_dir.resolve():
+                current_idf = capture_cmd(['git', 'rev-parse', 'HEAD'], cwd=idf_dir, suppress_stderr=True)
+        except (subprocess.CalledProcessError, OSError, UnicodeDecodeError):
+            pass
+
+    print(f'Project root:    {PROJECT_ROOT}')
+    print(f'Platform:        {config.platform} (target: {config.target})')
+    print(f'Module:          {config.module}')
+    if config.description:
+        print(f'Description:     {config.description}')
+    print(f'Silence mode:    {config.silence}')
+    print(f'Module config:   {config_dir}')
+    if ext:
+        print(f'External config: {ext}')
+    print(f'Expected IDF:    {expected_idf}')
+    print(f'Current IDF:     {current_idf}')
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    global _VERBOSE
     if sys.platform == 'win32':
         if colorama_init is not None:
             colorama_init(autoreset=True)
         else:
             os.system('')
-    argv = sys.argv[1:]
 
-    # clear conflicting ESP-IDF/Python variables inherited from EIM or external shells
+    opts = parse_cli_args(list(sys.argv[1:] if argv is None else argv))
+    _VERBOSE = opts.verbose
+
+    if opts.show_help:
+        print(format_help(), end='', flush=True)
+        return show_idf_help_if_available(opts.idf_args) if opts.command is None else 0
+
+    if opts.command is None and not opts.idf_args:
+        doc_url = (
+            f'https://docs.espressif.com/projects/esp-at/en/{get_doc_target()}/esp32/'
+            'Compile_and_Develop/How_to_clone_project_and_compile_it.html'
+        )
+        log_error(f'Incorrect usage. Run "{_prog()} --help" for usage or refer to {doc_url}')
+        return 2
+
+    if any(v is not None for v in (opts.platform, opts.module, opts.silence)) and opts.command not in ('config', 'install'):
+        raise BuildError('--platform, --module, and --silence can only be used with "config" or "install"')
+
     reset_conflicting_env_variables()
+    catalog = load_platform_catalog()
 
-    # install prerequisites
-    if (len(argv) == 1 and sys.argv[1] == 'install'):
+    if opts.command == 'info':
+        handle_info_command(catalog)
+        return 0
+
+    if opts.command == 'config':
+        config = resolve_project_config(catalog, opts)
+        log_info(f'Platform name:{config.platform_short}\tModule name:{config.module}\tSilence:{config.silence}')
+        return 0
+
+    if opts.command == 'install':
         install_prerequisites()
 
-    platform_name, module_name, silence = choose_project_config()
-    if platform_name.lower() in at_targets:
-        ESP_LOGI(f'Platform name:{platform_name}\tModule name:{module_name}\tSilence:{silence}')
-    else:
-        ESP_LOGE(f'Unsupported platform: <{platform_name}> till now.')
-        sys.exit(2)
+    config = resolve_project_config(catalog, opts)
+    log_info(f'Platform name:{config.platform_short}\tModule name:{config.module}\tSilence:{config.silence}')
 
-    at_submodules_update(platform_name, module_name)
+    origin = get_at_origin()
+    macros = sync_all_submodules(config, origin, skip_sync=opts.no_sync)
 
-    if (len(argv) == 1 and sys.argv[1] == 'install'):
-        # install tools and packages only after esp-idf cloned
-        install_compilation_env(platform_name.lower())
-        sys.exit(0)
-    elif len(argv) == 0:
-        ESP_LOGE(f'Incorrect usage, please refer to https://docs.espressif.com/projects/esp-at/en/{get_doc_target()}/{platform_name.lower()}/Compile_and_Develop/How_to_clone_project_and_compile_it.html for more details.')
-        sys.exit(0)
+    if opts.command == 'install':
+        install_compilation_env(config.target, origin)
+        return 0
 
-    setup_env_variables()
+    py_exe = setup_env_variables()
+    apply_external_patches(config.target, py_exe)
+    run_idf_py(config, macros, opts.idf_args, py_exe)
+    return 0
 
-    # apply possible external patches to source code
-    at_patch_external_if_config(platform_name.lower())
-
-    build_project(platform_name, module_name, silence, argv)
 
 if __name__ == '__main__':
     try:
-        main()
-    except Exception as e:
-        ESP_LOGE(f'A fatal error occurred: {e}')
+        sys.exit(main())
+    except KeyboardInterrupt:
+        log_error('Interrupted by user.')
+        sys.exit(130)
+    except Exception as exc:
+        log_error(f'A fatal error occurred: {exc}')
         sys.exit(2)

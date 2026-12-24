@@ -110,7 +110,7 @@ Select the following configuration options for your {IDF_TARGET_NAME} if it is y
   .. _esp-at_silence_mode_cfg:
 
   - Before selecting to enable or disable silence mode, please read the :doc:`documentation <../Compile_and_Develop/How_to_configure_silence_mode>` to understand silence mode. Generally, it should be disabled.
-  - The above three option items will not appear if the file ``build/module_info.json`` exists. So please delete it if you want to reconfigure the module information.
+  - The above three option items will not appear if the file ``build/module_info.json`` exists. If you want to reconfigure the module information, run ``./build.py config`` (or ``python build.py config`` on Windows), or delete the file and re-run the command. Note that running ``config`` or running ``install`` with ``--platform`` / ``--module`` / ``--silence`` override options clears stale build artifacts in a verified ``build/`` directory (including factory binaries under ``build/factory/``) and backs up any existing ``sdkconfig`` to ``sdkconfig.old`` (or ``sdkconfig.old.N`` without overwriting older backups), even when the selected options match the previous configuration; copy out any binaries you want to keep beforehand. Running ``install`` without override options when ``build/module_info.json`` already exists preserves the existing configuration and build artifacts.
 
   .. only:: esp32
 
@@ -478,7 +478,7 @@ If the ESP-AT bin fails to boot and prints "ota data partition invalid", you sho
 build.py Advanced Usage
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-The script ``build.py`` is based on `idf.py <https://docs.espressif.com/projects/esp-idf/en/release-v{IDF_TARGET_VER}/{IDF_TARGET_PATH_NAME}/api-guides/build-system.html#idf-py>`__, which means that all ``idf.py <cmd>`` features should be included in ``build.py <cmd>``. You can run the following command for more details.
+The script ``build.py`` is based on `idf.py <https://docs.espressif.com/projects/esp-idf/en/release-v{IDF_TARGET_VER}/{IDF_TARGET_PATH_NAME}/api-guides/build-system.html#idf-py>`__, which means that all ``idf.py <cmd>`` features are included in ``build.py <cmd>``. Run the following command to view ``build.py`` help (once ESP-IDF is installed, ``build.py --help`` also displays ``idf.py`` help).
 
 - Linux or macOS
 
@@ -491,3 +491,15 @@ The script ``build.py`` is based on `idf.py <https://docs.espressif.com/projects
 ::
 
   python build.py --help
+
+In addition to forwarding commands to ``idf.py``, ``build.py`` provides the following built-in commands and options (replace ``./build.py`` with ``python build.py`` on Windows):
+
+- ``./build.py config``: Reconfigure the platform, module, and silence mode (updates ``build/module_info.json``, backs up any existing ``sdkconfig`` to ``sdkconfig.old`` or ``sdkconfig.old.N``, and clears stale build artifacts in a verified ``build/`` directory even when the selected options are unchanged; copy out any binaries under ``build/factory/`` you want to keep beforehand). Supports non-interactive configuration via ``--platform``, ``--module``, and ``--silence`` (these three options also work with ``install`` and trigger the same cleanup and backup when provided, whereas running ``install`` without override options preserves an existing configuration and build directory), for example:
+
+  ::
+
+    ./build.py config --platform {IDF_TARGET_PATH_NAME} --module {IDF_TARGET_COMPILE_MNAME} --silence 0
+
+- ``./build.py info``: Display the active project configuration, ``module_config`` directory, and local ``esp-idf`` commit status.
+- ``./build.py --no-sync build``: Skip Git submodule checks and synchronization for offline or fast incremental local builds.
+- ``./build.py -v build`` or ``./build.py --verbose build``: Enable verbose output for both ``build.py`` and ``idf.py``.

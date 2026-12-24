@@ -110,7 +110,7 @@ ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userpr
   .. _esp-at_silence_mode_cfg:
 
   - 在选择启用或禁用 silence mode 之前，请先阅读 :doc:`文档 <../Compile_and_Develop/How_to_configure_silence_mode>`，了解 silence mode。一般情况下请禁用。
-  - 如果 ``build/module_info.json`` 文件存在，上述三个配置选项将不会出现。因此，如果你想重新配置模组信息，请删除该文件。
+  - 如果 ``build/module_info.json`` 文件存在，上述三个配置选项将不会出现。如果你想重新配置模组信息，可以运行 ``./build.py config`` 命令（Windows 为 ``python build.py config``），或删除该文件后重新执行命令。注意：重新执行 ``config``，或在已有配置下为 ``install`` 指定 ``--platform`` / ``--module`` / ``--silence`` 覆盖参数（即使所选值与原配置相同），均会清空已通过归属校验的 ``build/`` 目录中的旧构建产物（包含 ``build/factory/`` 下的量产固件），并将原有 ``sdkconfig`` 依次备份为 ``sdkconfig.old`` 或 ``sdkconfig.old.N``；如需保留已生成的固件，请提前复制到 ``build/`` 目录外。已有配置下不带覆盖参数执行 ``install`` 不会触发该清理。
 
   .. only:: esp32
 
@@ -478,7 +478,7 @@ ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userpr
 build.py 进阶用法
 ^^^^^^^^^^^^^^^^^^^^^^
 
-``build.py`` 脚本是基于 `idf.py <https://docs.espressif.com/projects/esp-idf/zh_CN/release-v{IDF_TARGET_VER}/{IDF_TARGET_PATH_NAME}/api-guides/build-system.html#idf-py>`__ 封装的工具（即 ``idf.py <cmd>`` 功能均包含在 ``build.py <cmd>`` 里），你可以运行以下命令查看更多用法。
+``build.py`` 脚本是基于 `idf.py <https://docs.espressif.com/projects/esp-idf/zh_CN/release-v{IDF_TARGET_VER}/{IDF_TARGET_PATH_NAME}/api-guides/build-system.html#idf-py>`__ 封装的工具（即 ``idf.py <cmd>`` 功能均包含在 ``build.py <cmd>`` 里）。运行以下命令可查看 ``build.py`` 的帮助信息（完成环境安装后，执行 ``build.py --help`` 也会一并输出 ``idf.py`` 的帮助信息）。
 
 - Linux 或 macOS
 
@@ -491,3 +491,15 @@ build.py 进阶用法
 ::
 
   python build.py --help
+
+除透传 ``idf.py`` 命令外，``build.py`` 还提供以下常用命令与选项（Windows 请将 ``./build.py`` 替换为 ``python build.py``）：
+
+- ``./build.py config``：重新配置平台、模组与 silence 模式（更新 ``build/module_info.json``，将原有 ``sdkconfig`` 依次备份为 ``sdkconfig.old`` 或 ``sdkconfig.old.N``，并清空已通过归属校验的 ``build/`` 旧构建产物；即使所选参数与当前配置相同也会触发清理，请提前备份 ``build/factory/`` 中需保留的量产固件）。支持通过 ``--platform``、``--module``、``--silence`` 进行非交互配置（这三个选项同样适用于 ``install``，携带覆盖参数执行 ``install`` 时也会触发上述清理与备份；已有配置下不带覆盖参数的 ``install`` 会保留原配置与构建产物），例如：
+
+  ::
+
+    ./build.py config --platform {IDF_TARGET_PATH_NAME} --module {IDF_TARGET_COMPILE_MNAME} --silence 0
+
+- ``./build.py info``：查看当前生效的配置、``module_config`` 路径以及本地 ``esp-idf`` 提交状态。
+- ``./build.py --no-sync build``：跳过 Git 子模块检查与同步，适合离线环境或本地高频增量编译。
+- ``./build.py -v build`` 或 ``./build.py --verbose build``：同时为 ``build.py`` 与 ``idf.py`` 开启详细输出。
