@@ -83,6 +83,14 @@ jobs:
       artifacts_name: esp32c3-mini-1-at
     secrets: inherit
 
+  build-esp32c3-mini-1-at-windows:
+    uses: ./.github/workflows/build_template_esp32c3.yml
+    with:
+      module_name: MINI-1
+      artifacts_name: esp32c3-mini-1-at-windows
+      runs_on: windows-latest
+    secrets: inherit
+
   build-esp32c3-spi-at:
     uses: ./.github/workflows/build_template_esp32c3.yml
     with:
@@ -141,6 +149,14 @@ jobs:
     with:
       module_name: ESP32C5-4MB
       artifacts_name: esp32c5-4MB-at
+    secrets: inherit
+
+  build-esp32c5-4mb-at-macos:
+    uses: ./.github/workflows/build_template_esp32c5.yml
+    with:
+      module_name: ESP32C5-4MB
+      artifacts_name: esp32c5-4MB-at-macos
+      runs_on: macos-latest
     secrets: inherit
 
   build-esp32c5-4mb-debug-at:
