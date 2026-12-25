@@ -190,23 +190,37 @@ if (CONFIG_BOOTLOADER_COMPRESSED_ENABLED)
 endif()
 
 # Network Debug
-add_custom_target(at_net_debug ALL)
-if (CONFIG_AT_NET_DEBUG)
-    add_custom_command(TARGET at_net_debug
-        POST_BUILD
-        COMMAND ${PYTHON} $ENV{ESP_AT_PROJECT_PATH}/tools/at_net_debug.py --sdkconfig $ENV{ESP_AT_PROJECT_PATH}/sdkconfig
-        DEPENDS $ENV{ESP_AT_PROJECT_PATH}/sdkconfig
-        WORKING_DIRECTORY $ENV{ESP_AT_PROJECT_PATH}/esp-idf
-        COMMENT "Enabling Network Debug...")
-else()
-    add_custom_command(TARGET at_net_debug
-        POST_BUILD
-        COMMAND ${PYTHON} $ENV{ESP_AT_PROJECT_PATH}/tools/at_net_debug.py --restore
-        WORKING_DIRECTORY $ENV{ESP_AT_PROJECT_PATH}/esp-idf
-        COMMENT "Disabling Network Debug...")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "$ENV{ESP_AT_PROJECT_PATH}/tools/at_net_debug.py")
+if (EXISTS "${IDF_PATH}/components/esp_netif/lwip/netif/wlanif.c")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${IDF_PATH}/components/esp_netif/lwip/netif/wlanif.c")
 endif()
-add_dependencies(gen_project_binary at_net_debug)
-add_dependencies(flash at_net_debug)
+if (CONFIG_AT_NET_DEBUG)
+    execute_process(
+        COMMAND ${PYTHON} $ENV{ESP_AT_PROJECT_PATH}/tools/at_net_debug.py --sdkconfig $ENV{ESP_AT_PROJECT_PATH}/sdkconfig
+        WORKING_DIRECTORY ${IDF_PATH}
+        RESULT_VARIABLE result
+        OUTPUT_VARIABLE output
+        ERROR_VARIABLE error
+    )
+    string(STRIP "${output}${error}" at_net_debug_msg)
+    if (NOT result EQUAL 0)
+        message(FATAL_ERROR "Failed to enable Network Debug. ${at_net_debug_msg}")
+    else()
+        message(STATUS "Enabling Network Debug: ${at_net_debug_msg}")
+    endif()
+else()
+    execute_process(
+        COMMAND ${PYTHON} $ENV{ESP_AT_PROJECT_PATH}/tools/at_net_debug.py --restore
+        WORKING_DIRECTORY ${IDF_PATH}
+        RESULT_VARIABLE result
+        OUTPUT_VARIABLE output
+        ERROR_VARIABLE error
+    )
+    string(STRIP "${output}${error}" at_net_debug_msg)
+    if (NOT result EQUAL 0)
+        message(FATAL_ERROR "Failed to disable Network Debug. ${at_net_debug_msg}")
+    endif()
+endif()
 
 # Create factory bin
 file(MAKE_DIRECTORY $ENV{ESP_AT_PROJECT_PATH}/build/factory)

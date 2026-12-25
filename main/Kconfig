@@ -599,7 +599,24 @@ menuconfig AT_DEBUG
         default n
         help
             Enabling this option allows different kinds of network debug output, and these debug outputs will be sent to the AT log port.
-            Attention: this network debug feature does not support IP fragment and IPv6 till now.
+            Attention: this network debug feature does not support IP fragment till now.
+
+    config AT_NET_IPV4_DEBUG
+        bool "Enable IPv4 packet debug"
+        depends on AT_NET_DEBUG
+        default y
+        help
+            Print IPv4 TCP, UDP, and ICMP packets selected by the options below.
+            Log tags are @@tcp-tx, @@tcp-rx, udp-tx, udp-rx, icmp-tx, and icmp-rx.
+
+    config AT_NET_IPV6_DEBUG
+        bool "Enable IPv6 packet debug"
+        depends on AT_NET_DEBUG
+        default y
+        help
+            Print IPv6 TCP, UDP, and ICMPv6 Echo packets selected by the options below.
+            Log tags are @@tcp6-tx, @@tcp6-rx, udp6-tx, udp6-rx, icmp6-tx, and icmp6-rx.
+            IP fragments are not printed.
 
     config AT_NET_TCP_DEBUG
         bool "Enable the TCP packet debug messages"
@@ -621,7 +638,7 @@ menuconfig AT_DEBUG
         depends on AT_NET_DEBUG
         default y
         help
-            Enabling this option to monitor the outgoing (TX) and incoming (RX) packets of UDP or protocol based on UDP (DHCP/DNS/SNTP/mDNS/etc).
+            Enabling this option to monitor the outgoing (TX) and incoming (RX) packets of UDP or protocol based on UDP (DHCP/DHCPv6/DNS/SNTP/mDNS/etc).
             It will print UDP packets information, which includes ip total len, src port, dest port, and udp data len.
 
     config AT_NET_UDP_DEBUG_TX_PORT_LIST
@@ -634,7 +651,7 @@ menuconfig AT_DEBUG
     config AT_NET_UDP_DEBUG_RX_PORT_LIST
         string "Specify the list of incoming UDP (UDP RX) port numbers to monitor"
         depends on AT_NET_UDP_DEBUG
-        default "53, 67, 68, 123"
+        default "53, 67, 68, 123, 546, 547"
         help
             The port number should be separated by commas if monitor multiple ports.
             You should not set the port number to 0 to prevent UDP RX flooding.
@@ -644,7 +661,8 @@ menuconfig AT_DEBUG
         depends on AT_NET_DEBUG
         default y
         help
-            Enabling this option to monitor the outgoing (TX) and incoming (RX) packets of ICMP.
+            Enabling this option to monitor the outgoing (TX) and incoming (RX) packets of ICMP and ICMPv6 Echo.
             It will print ICMP packets information, which includes ip total len, icmp type, id, seq, and icmp data len.
+            ICMPv6 logs include Echo Request and Echo Reply only.
 
 endmenu

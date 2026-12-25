@@ -63,6 +63,8 @@ AT Network Function Debugging
    :local:
    :depth: 1
 
+Network debug prints IPv4 and IPv6 packets. Under Enable Network Debug, use Enable IPv4 packet debug and Enable IPv6 packet debug to select the IP version. Both are enabled by default. IP fragments are not printed.
+
 .. _debug-at_tcp:
 
 TCP Debugging
@@ -70,24 +72,32 @@ TCP Debugging
 
   To monitor outgoing (TX) and incoming (RX) packets for TCP or TCP-based protocols (such as SSL, HTTP, MQTT, WebSocket, etc.), enable the following configuration. The final logs will print TCP packet information, including IP total length, TCP data length, TCP sequence number, TCP acknowledgment number, TCP source port, destination port, and TCP flags. The TCP flags are cumulative.
 
+  IPv4 logs use the tags ``@@tcp-tx`` and ``@@tcp-rx``. IPv6 logs use the tags ``@@tcp6-tx`` and ``@@tcp6-rx``.
+
   ::
 
     Component config > Log > Log Level > Default log verbosity > Info (or Info and above levels)
     Component config > AT > Enable ESP-AT Debug
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug
+    Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable IPv4 packet debug
+    Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable IPv6 packet debug
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable the TCP packet debug messages
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable the TCP packet debug messages > Specify the list of TCP port numbers to monitor > 0
 
 UDP Debugging
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-  To monitor outgoing (TX) and incoming (RX) packets for UDP or UDP-based protocols (such as DHCP, DNS, SNTP, mDNS, etc.), enable the following configuration. The final logs will print UDP packet information, including IP total length, source port, destination port, and UDP data length.
+  To monitor outgoing (TX) and incoming (RX) packets for UDP or UDP-based protocols (such as DHCP, DHCPv6, DNS, SNTP, mDNS, etc.), enable the following configuration. The final logs will print UDP packet information, including IP total length, source port, destination port, and UDP data length.
+
+  IPv4 logs use the tags ``udp-tx`` and ``udp-rx``. IPv6 logs use the tags ``udp6-tx`` and ``udp6-rx``.
 
   ::
 
     Component config > Log > Log Level > Default log verbosity > Info (or Info and above levels)
     Component config > AT > Enable ESP-AT Debug
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug
+    Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable IPv4 packet debug
+    Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable IPv6 packet debug
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable the UDP packet debug messages
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable the UDP packet debug messages > Specify the list of outgoing UDP (UDP TX) port numbers to monitor
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable the UDP packet debug messages > Specify the list of incoming UDP (UDP RX) port numbers to monitor
@@ -108,11 +118,15 @@ ICMP Debugging
 
   You can enable the following configurations to enable debugging logs for the ICMP functionality (:ref:`AT+PING <cmd-CIPPING>`):
 
+  IPv4 logs use the tags ``icmp-tx`` and ``icmp-rx``. IPv6 logs use the tags ``icmp6-tx`` and ``icmp6-rx``, and include only ICMPv6 Echo Request and Echo Reply.
+
   ::
 
     Component config > Log > Log Level > Default log verbosity > Info (or Info and above levels)
     Component config > AT > Enable ESP-AT Debug
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug
+    Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable IPv4 packet debug
+    Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable IPv6 packet debug
     Component config > AT > Enable ESP-AT Debug > Enable Network Debug > Enable the ICMP packet debug messages
 
 lwIP Network Debugging
