@@ -478,7 +478,7 @@ ESP-AT 将下载至 Linux 和 macOS 的 ``~/esp/esp-at``、Windows 的 ``%userpr
 build.py 进阶用法
 ^^^^^^^^^^^^^^^^^^^^^^
 
-``build.py`` 脚本是基于 `idf.py <https://docs.espressif.com/projects/esp-idf/zh_CN/release-v{IDF_TARGET_VER}/{IDF_TARGET_PATH_NAME}/api-guides/build-system.html#idf-py>`__ 封装的工具（即 ``idf.py <cmd>`` 功能均包含在 ``build.py <cmd>`` 里）。运行以下命令可查看 ``build.py`` 的帮助信息（完成环境安装后，执行 ``build.py --help`` 也会一并输出 ``idf.py`` 的帮助信息）。
+``build.py`` 脚本是基于 `idf.py <https://docs.espressif.com/projects/esp-idf/zh_CN/release-v{IDF_TARGET_VER}/{IDF_TARGET_PATH_NAME}/api-guides/build-system.html#idf-py>`__ 封装的工具（即 ``idf.py <cmd>`` 功能均包含在 ``build.py <cmd>`` 里）。运行以下命令可查看 ``build.py`` 的帮助信息（完成环境安装后，可运行 ``build.py --help-idf`` 查看完整的 ``idf.py`` 帮助，或运行 ``build.py <cmd> --help`` 查看单个 ``idf.py`` 子命令的帮助）。
 
 - Linux 或 macOS
 

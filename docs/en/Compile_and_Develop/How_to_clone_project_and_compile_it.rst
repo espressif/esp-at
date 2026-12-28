@@ -478,7 +478,7 @@ If the ESP-AT bin fails to boot and prints "ota data partition invalid", you sho
 build.py Advanced Usage
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-The script ``build.py`` is based on `idf.py <https://docs.espressif.com/projects/esp-idf/en/release-v{IDF_TARGET_VER}/{IDF_TARGET_PATH_NAME}/api-guides/build-system.html#idf-py>`__, which means that all ``idf.py <cmd>`` features are included in ``build.py <cmd>``. Run the following command to view ``build.py`` help (once ESP-IDF is installed, ``build.py --help`` also displays ``idf.py`` help).
+The script ``build.py`` is based on `idf.py <https://docs.espressif.com/projects/esp-idf/en/release-v{IDF_TARGET_VER}/{IDF_TARGET_PATH_NAME}/api-guides/build-system.html#idf-py>`__, which means that all ``idf.py <cmd>`` features are included in ``build.py <cmd>``. Run the following command to view ``build.py`` help (once ESP-IDF is installed, run ``build.py --help-idf`` for full ``idf.py`` help or ``build.py <cmd> --help`` for a specific ``idf.py`` command).
 
 - Linux or macOS
 

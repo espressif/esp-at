@@ -142,6 +142,7 @@ class CliOptions:
     no_sync: bool = False
     verbose: bool = False
     show_help: bool = False
+    show_idf_help: bool = False
 
 
 # =============================================================================
@@ -732,6 +733,7 @@ def setup_env_variables(*, from_install: bool = False, quiet: bool = False) -> s
             [sys.executable, str(idf_tools), 'export', '--format=key-value'],
             cwd=PROJECT_ROOT,
             env=export_env,
+            suppress_stderr=quiet and not _VERBOSE,
         )
     except (subprocess.CalledProcessError, OSError, UnicodeDecodeError) as exc:
         if from_install:
@@ -863,29 +865,38 @@ def run_idf_py(config: ProjectConfig, macros: Sequence[str], idf_args: Sequence[
 def format_help() -> str:
     prog = _prog()
     return (
-        f'Usage:\n'
-        f'  {prog} [build.py options] <command> [args...]\n'
-        f'  {prog} [build.py options] [--] <idf.py args...>\n\n'
+        'Usage:\n'
+        f'  {prog} install [config options] [--no-sync] [-v]\n'
+        f'  {prog} config  [config options]\n'
+        f'  {prog} info\n'
+        f'  {prog} [--no-sync] [-v] <idf.py options/commands...>\n\n'
         'ESP-AT commands:\n'
         '  install              Install OS prerequisites, sync submodules, and set up ESP-IDF tools\n'
         '  config               Configure platform/module/silence in build/module_info.json\n'
-        '  info                 Show current project configuration and ESP-IDF version status\n'
-        '  <idf.py command>     Forward commands directly to idf.py (e.g. build, menuconfig, flash)\n\n'
-        'build.py options:\n'
-        '  --platform NAME      Set target platform with config/install (e.g. esp32c3)\n'
-        '  --module NAME        Set module name with config/install (e.g. MINI-1)\n'
-        '  --silence {0,1}      Set silence mode with config/install (0=disabled, 1=enabled)\n'
-        '  --no-sync            Skip git submodule synchronization\n'
+        '  info                 Show current project configuration and ESP-IDF version status\n\n'
+        'Common idf.py commands (forwarded directly):\n'
+        '  build                Build the project\n'
+        '  menuconfig           Run project configuration tool\n'
+        '  flash                Flash the project (e.g. -p /dev/ttyUSB0 flash)\n'
+        '  monitor              Display serial output\n'
+        '  fullclean            Delete the entire build directory contents\n'
+        '  size                 Print basic size information about the app\n\n'
+        'Config options (for install / config):\n'
+        '  --platform NAME      Set target platform (e.g. esp32c3)\n'
+        '  --module NAME        Set module name (e.g. MINI-1)\n'
+        '  --silence {0,1}      Set silence mode (0=disabled, 1=enabled)\n\n'
+        'Options:\n'
+        '  --no-sync            Skip git submodule check/sync\n'
         '  -v, --verbose        Enable verbose output for both build.py and idf.py\n'
-        '  -h, --help           Show help for both build.py and idf.py (when installed)\n\n'
+        '  -h, --help           Show this help message\n'
+        '  --help-idf           Show full idf.py help (requires ESP-IDF installed)\n\n'
         'Examples:\n'
         f'  {prog} install\n'
         f'  {prog} config --platform esp32c3 --module MINI-1 --silence 0\n'
-        f'  {prog} info\n'
         f'  {prog} build\n'
-        f'  {prog} --no-sync build\n'
-        f'  {prog} -v build\n'
-        f'  {prog} -p /dev/ttyUSB0 flash\n'
+        f'  {prog} --no-sync -p /dev/ttyUSB0 flash monitor\n'
+        f'  {prog} flash --help\n'
+        f'  {prog} --help-idf\n'
     )
 
 
@@ -909,7 +920,7 @@ def parse_cli_args(argv: Sequence[str]) -> CliOptions:
     platform: str | None = None
     module: str | None = None
     silence: int | None = None
-    no_sync = verbose = show_help = False
+    no_sync = verbose = show_help = show_idf_help = False
 
     i, n = 0, len(argv)
     while i < n:
@@ -921,6 +932,9 @@ def parse_cli_args(argv: Sequence[str]) -> CliOptions:
             break
         if token in ('-h', '--help'):
             show_help = True
+            i += 1
+        elif token == '--help-idf':
+            show_idf_help = True
             i += 1
         elif token == '--no-sync':
             no_sync = True
@@ -954,21 +968,45 @@ def parse_cli_args(argv: Sequence[str]) -> CliOptions:
         if shared_flags:
             idf_args = [*shared_flags, *idf_args]
 
-    return CliOptions(command, tuple(idf_args), platform, module, silence, no_sync, verbose, show_help)
+    return CliOptions(command, tuple(idf_args), platform, module, silence, no_sync, verbose, show_help, show_idf_help)
 
 
-def show_idf_help_if_available(extra_args: Sequence[str] = ()) -> int:
+def _idf_args_before_sep(idf_args: Sequence[str]) -> tuple[list[str], list[str]]:
+    """Split idf_args at the first inner '--' separator."""
+    try:
+        sep = idf_args.index('--')
+    except ValueError:
+        return list(idf_args), []
+    return list(idf_args[:sep]), list(idf_args[sep:])
+
+
+def _is_idf_help_request(idf_args: Sequence[str]) -> bool:
+    head, _ = _idf_args_before_sep(idf_args)
+    return any(arg in ('-h', '--help') for arg in head)
+
+
+def show_idf_help_if_available(idf_args: Sequence[str] = (), *, with_header: bool = False) -> int:
     idf_tool = PROJECT_ROOT / 'esp-idf' / 'tools' / 'idf.py'
     if not idf_tool.is_file():
-        print(f'\n(ESP-IDF is not installed yet; run "{_prog()} install" to also show idf.py help.)')
-        return 0
+        log_warn(f'ESP-IDF is not installed yet; run "{_prog()} install" first to view idf.py help.')
+        return 1
     try:
         py_exe = setup_env_variables(quiet=True)
-    except BuildError:
-        print(f'\n(ESP-IDF Python environment is not ready; run "{_prog()} install" to also show idf.py help.)')
-        return 0
-    print('\n--- idf.py --help ---\n', flush=True)
-    return run_cmd([py_exe, str(idf_tool), '--help', *extra_args], cwd=PROJECT_ROOT)
+    except BuildError as exc:
+        log_debug(str(exc))
+        hint = '' if _VERBOSE else ' (re-run with -v for details)'
+        log_warn(f'ESP-IDF Python environment is not ready; run "{_prog()} install" first to view idf.py help{hint}.')
+        return 1
+
+    head, tail = _idf_args_before_sep(idf_args)
+    # Normalize -h to --help for compatibility with older ESP-IDF versions (e.g. v5.4.4)
+    head = ['--help' if arg == '-h' else arg for arg in head]
+    if '--help' not in head:
+        head.append('--help')
+    args = [*head, *tail]
+    if with_header:
+        print('\n--- idf.py --help ---\n', flush=True)
+    return run_cmd([py_exe, str(idf_tool), *args], cwd=PROJECT_ROOT)
 
 
 def handle_info_command(catalog: Catalog) -> None:
@@ -1026,7 +1064,14 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if opts.show_help:
         print(format_help(), end='', flush=True)
-        return show_idf_help_if_available(opts.idf_args) if opts.command is None else 0
+        if opts.show_idf_help and opts.command is None:
+            return show_idf_help_if_available(opts.idf_args, with_header=True)
+        return 0
+
+    if opts.show_idf_help:
+        if opts.command is not None:
+            raise BuildError(f'--help-idf cannot be used with "{opts.command}" command')
+        return show_idf_help_if_available(opts.idf_args)
 
     if opts.command is None and not opts.idf_args:
         doc_url = (
@@ -1038,6 +1083,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if any(v is not None for v in (opts.platform, opts.module, opts.silence)) and opts.command not in ('config', 'install'):
         raise BuildError('--platform, --module, and --silence can only be used with "config" or "install"')
+
+    if opts.command is None and _is_idf_help_request(opts.idf_args):
+        return show_idf_help_if_available(opts.idf_args)
 
     reset_conflicting_env_variables()
     catalog = load_platform_catalog()
