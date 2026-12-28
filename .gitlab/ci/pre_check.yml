@@ -8,6 +8,7 @@ check_pre_commit:
   extends:
     - .pre_check_template
   rules:
+    - !reference [".rules:skip-sbom-scan", rules]
     - !reference [".rules:skip-at-integration", rules]
     - when: on_success
   before_script:

@@ -45,6 +45,14 @@
 .enable_mem_debug_if_config: &enable_mem_debug_if_config
   - enable_mem_debug_if_config
 
+.generate_sbom_if_enabled: &generate_sbom_if_enabled
+  - |
+    if [ "${AT_SBOM_SCAN:-0}" = "1" ]; then
+      mkdir -p sbom
+      esp-idf-sbom --version
+      esp-idf-sbom create build/project_description.json -o "sbom/${CI_JOB_NAME}.spdx"
+    fi
+
 .build_template:
   stage: build
   image: espressif/idf:release-v6.1
@@ -67,6 +75,7 @@
       - build/download.config
       - build/factory/*
       - build/custom_ota_binaries/*
+      - sbom/*.spdx
     expire_in: 6 mos
   script:
     - *setup_env_variables
@@ -74,6 +83,7 @@
     - *install_compilation_env
     - *enable_mem_debug_if_config
     - *build_project
+    - *generate_sbom_if_enabled
 
 #####################
 # Set up OTA tokens #

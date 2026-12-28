@@ -1,0 +1,17 @@
+# Local CVE exclusion list for ESP-AT SBOM vulnerability scans.
+#
+# Entries in this file are merged on top of the upstream esp-idf-sbom
+# excluded_cves.yaml during CI checks (tools/ci/sbom_check.py).
+#
+# Supported formats (keyed by CVE ID):
+#
+# 1. CPE-scoped exclusion (recommended; reported as EXCLUDED with reason):
+# CVE-2026-12345:
+#   reason: 'Not reachable in esp-at or patched via patches/.'
+#   justification: 'vulnerable_code_not_in_execute_path'  # optional VEX justification
+#   cpes:
+#     - cpe: 'cpe:2.3:a:cjson_project:cjson:*:*:*:*:*:*:*:*'
+#       versionEndIncluding: '1.7.19'
+#
+# 2. Global exclusion (filtered out from scan results):
+# CVE-2026-67890: 'Unrelated to esp-at.'
