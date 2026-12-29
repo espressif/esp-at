@@ -10,8 +10,53 @@
 #   reason: 'Not reachable in esp-at or patched via patches/.'
 #   justification: 'vulnerable_code_not_in_execute_path'  # optional VEX justification
 #   cpes:
-#     - cpe: 'cpe:2.3:a:cjson_project:cjson:*:*:*:*:*:*:*:*'
-#       versionEndIncluding: '1.7.19'
+#     - cpe: 'cpe:2.3:a:vendor:product:*:*:*:*:*:*:*:*'
+#       versionEndIncluding: '1.0.0'
 #
 # 2. Global exclusion (filtered out from scan results):
 # CVE-2026-67890: 'Unrelated to esp-at.'
+
+CVE-2026-67215:
+  reason: >-
+    Not affected: esp-at never calls RFC 6902 JSON Patch APIs
+    (cJSONUtils_ApplyPatches / cJSONUtils_ApplyPatchesCaseSensitive) or
+    cJSON_Duplicate(). Only basic JSON parsing/lookup/free APIs (cJSON_Parse,
+    cJSON_GetArraySize, cJSON_GetArrayItem, cJSON_GetObjectItem, cJSON_Delete)
+    are referenced in libesp32/libesp32c3_at_core.a (at_bleCmd.c.obj) and
+    optional components/at/src/at_web_server_cmd.c.
+  justification: 'vulnerable_code_not_in_execute_path'
+  cpes:
+    - cpe: 'cpe:2.3:a:davegamble:cjson:*:*:*:*:*:*:*:*'
+      versionEndIncluding: '1.7.19'
+
+CVE-2026-16554:
+  reason: >-
+    Not affected: esp-at only parses JSON and never calls cJSON_Print*() /
+    print_string_ptr(), so the vulnerable serialization path is not linked into
+    any firmware. Moreover, triggering the 32-bit escape_characters wraparound
+    requires ~858M control characters (>858 MB), which exceeds ESP32/ESP32-C3
+    internal SRAM by three orders of magnitude.
+  justification: 'vulnerable_code_not_in_execute_path'
+  cpes:
+    - cpe: 'cpe:2.3:a:davegamble:cjson:*:*:*:*:*:*:*:*'
+      versionEndIncluding: '1.7.19'
+
+CVE-2026-67216:
+  reason: >-
+    Not affected: neither esp-at nor linked esp-idf components call
+    cJSON_Compare(), so the exponential-complexity comparison path is not
+    linked into any firmware.
+  justification: 'vulnerable_code_not_in_execute_path'
+  cpes:
+    - cpe: 'cpe:2.3:a:davegamble:cjson:*:*:*:*:*:*:*:*'
+      versionEndIncluding: '1.7.19'
+
+CVE-2026-67217:
+  reason: >-
+    Not affected: esp-at never calls RFC 6902 JSON Patch APIs
+    (cJSONUtils_ApplyPatches / cJSONUtils_ApplyPatchesCaseSensitive /
+    apply_patch()), so cJSON_Utils is not linked into any firmware.
+  justification: 'vulnerable_code_not_in_execute_path'
+  cpes:
+    - cpe: 'cpe:2.3:a:davegamble:cjson:*:*:*:*:*:*:*:*'
+      versionEndIncluding: '1.7.19'
