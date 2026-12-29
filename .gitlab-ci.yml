@@ -31,13 +31,12 @@ variables:
   PYTHONUNBUFFERED: 1
   AT_CI_MEM_DEBUG_LEVEL:
     value: "0"
-    description: "Mem debug for all firmware jobs: 0=none, 1=monitor, 2=monitor+heap light, 3=monitor+heap comprehensive"
+    options: ["0", "1", "2", "3"]
+    description: "Mem debug for all firmware jobs: 0=none, 1=monitor, 2=monitor+heap light, 3=monitor+heap comprehensive. Unset defaults to 0"
   AT_SBOM_SCAN:
     value: "0"
-    options:
-      - "0"
-      - "1"
-    description: "Run SBOM vulnerability scan pipeline for release firmwares: 0=disabled, 1=enabled"
+    options: ["0", "1"]
+    description: "Run SBOM vulnerability scan pipeline for release firmwares: 0=disabled, 1=enabled. Unset defaults to 0"
 
 default:
   retry:
