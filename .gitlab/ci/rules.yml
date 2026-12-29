@@ -22,6 +22,9 @@
 .if-at-integration-enabled-by-mr-note: &if-at-integration-enabled-by-mr-note
   if: '$CI_PIPELINE_SOURCE == "merge_request_event" && ($CI_MERGE_REQUEST_LABELS =~ /integration::(all\b|build_)/ || $CI_MERGE_REQUEST_LABELS =~ /ats_ci::debug/ || $CI_MERGE_REQUEST_DESCRIPTION =~ /\[ci-ats-debug\]/)'
 
+.if-sbom-scan: &if-sbom-scan
+  if: '$AT_SBOM_SCAN == "1"'
+
 ############
 # Patterns #
 ############
@@ -52,6 +55,11 @@
 #########
 # Rules #
 #########
+.rules:skip-sbom-scan:
+  rules:
+    - <<: *if-sbom-scan
+      when: never
+
 .rules:skip-at-integration:
   rules:
     - <<: *if-at-integration-force-by-env
@@ -63,11 +71,13 @@
 
 .rules:protected:
   rules:
+    - !reference [".rules:skip-sbom-scan", rules]
     - !reference [".rules:skip-at-integration", rules]
     - <<: *if-protected
 
 .rules:build:build_doc:
   rules:
+    - !reference [".rules:skip-sbom-scan", rules]
     - !reference [".rules:skip-at-integration", rules]
     - <<: *if-protected
     - <<: *if-dev-push
@@ -75,6 +85,7 @@
 
 .rules:build:build_project:
   rules:
+    - <<: *if-sbom-scan
     - !reference [".rules:skip-at-integration", rules]
     - <<: *if-protected-or-web-trigger
     - <<: *if-dev-push
@@ -82,6 +93,7 @@
 
 .rules:build:build_examples:
   rules:
+    - !reference [".rules:skip-sbom-scan", rules]
     - !reference [".rules:skip-at-integration", rules]
     - <<: *if-protected-or-web-trigger
     - <<: *if-dev-push
@@ -89,24 +101,34 @@
 
 .rules:build:build_project_on_protected:
   rules:
+    - !reference [".rules:skip-sbom-scan", rules]
     - !reference [".rules:skip-at-integration", rules]
     - <<: *if-protected-or-web-trigger
 
 .rules:deploy:docs_preview:
   rules:
+    - !reference [".rules:skip-sbom-scan", rules]
     - <<: *if-dev-push
       changes: *patterns-docs
 
 .rules:deploy:docs_production:
   rules:
+    - !reference [".rules:skip-sbom-scan", rules]
     - !reference [".rules:skip-at-integration", rules]
     - <<: *if-protected
 
 .rules:test:at_integration_pipeline:
   rules:
+    - !reference [".rules:skip-sbom-scan", rules]
     - <<: *if-at-integration-merged-result
       when: never
     - <<: *if-at-integration-force-by-env
     - <<: *if-at-integration-triggered-by-external
     - <<: *if-at-integration-enabled-by-mr-note
+    - when: never
+
+.rules:sbom:scan:
+  rules:
+    - <<: *if-sbom-scan
+      when: always
     - when: never

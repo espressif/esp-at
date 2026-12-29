@@ -19,6 +19,7 @@ tools/ci/check_docs_format.py
 tools/ci/check_executables.py
 tools/ci/check_module_config.py
 tools/ci/idf_ci_utils.py
+tools/ci/sbom_check.py
 tools/factory_param_generate.py
 tools/patch.py
 tools/relink/configuration.py

@@ -1,6 +1,7 @@
 stages:
   - pre_check
   - build
+  - sbom_check
   - assign_test
   - deploy
   - deploy_docs
@@ -31,6 +32,12 @@ variables:
   AT_CI_MEM_DEBUG_LEVEL:
     value: "0"
     description: "Mem debug for all firmware jobs: 0=none, 1=monitor, 2=monitor+heap light, 3=monitor+heap comprehensive"
+  AT_SBOM_SCAN:
+    value: "0"
+    options:
+      - "0"
+      - "1"
+    description: "Run SBOM vulnerability scan pipeline for release firmwares: 0=disabled, 1=enabled"
 
 default:
   retry:
@@ -44,5 +51,6 @@ include:
   - '.gitlab/ci/build_template.yml'
   - '.gitlab/ci/build_docs.yml'
   - '.gitlab/ci/build.yml'
+  - '.gitlab/ci/sbom.yml'
   - '.gitlab/ci/deploy.yml'
   - '.gitlab/ci/post_deploy.yml'
