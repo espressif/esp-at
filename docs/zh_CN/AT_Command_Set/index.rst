@@ -334,19 +334,6 @@ ESP-AT 在非透传模式下收到网络数据时，按以下格式上报 ``+IPD
 
 当这是个 SSL 连接时，在被动接收模式下（AT+CIPRECVTYPE=1），AT 命令口回复的 ``length`` 可能和实际可读的 SSL 数据长度不一致。因为 AT 会优先返回 SSL 层可读的数据长度，如果 SSL 层可读的数据长度为 0，AT 会返回套接字层可读的数据长度。
 
-.. only:: esp32c3
-
-    如果使用第三方云命令，ESP-AT 会在系统中报告云重要状态变化或消息。
-
-    .. list-table:: ESP-AT 第三方云消息报告
-      :header-rows: 1
-      :widths: 60 60
-
-      * - ESP-AT 消息报告
-        - 说明
-      * - RainMaker AT 消息
-        - 请参考 :ref:`ESP-AT RainMaker 消息报告（主动） <rm-at-messages>`
-
 .. _at-log-messages:
 
 AT 日志

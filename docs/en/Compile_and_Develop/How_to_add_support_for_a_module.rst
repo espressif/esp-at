@@ -159,10 +159,6 @@ The ESP-AT project supports multiple platforms, each of which supports multiple 
      - ESP32C3-SPI
      - - :project_file:`module_config/module_esp32c3-spi/sdkconfig.defaults`
        - :project_file:`module_config/module_esp32c3-spi/sdkconfig_silence.defaults`
-   * - ESP32-C3
-     - ESP32C3_RAINMAKER
-     - - :project_file:`module_config/module_esp32c3_rainmaker/sdkconfig.defaults`
-       - :project_file:`module_config/module_esp32c3_rainmaker/sdkconfig_silence.defaults`
    * - ESP32-C5
      - ESP32C5-4MB
      - - :project_file:`module_config/module_esp32c5_default/sdkconfig.defaults`

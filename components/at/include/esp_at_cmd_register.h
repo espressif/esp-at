@@ -277,10 +277,3 @@ bool esp_at_user_cmd_register(void);
  * @return true if success, otherwise false.
  */
 bool esp_at_web_server_cmd_register(void);
-
-/**
- * @brief Register the rainmaker AT commands.
- *
- * @return true if success, otherwise false.
- */
-bool esp_at_rainmaker_cmd_register(void);
