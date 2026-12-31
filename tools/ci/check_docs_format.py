@@ -1152,8 +1152,6 @@ _LINE_COUNT_SKIP_SUFFIXES = (
     'docs/en/index_of_abbreviations.rst',
     'docs/zh_CN/Compile_and_Develop/AT_API_Reference.rst',
     'docs/en/Compile_and_Develop/AT_API_Reference.rst',
-    'docs/zh_CN/Customized_AT_Commands_and_Firmware/RainMaker_AT/index_of_abbreviations.rst',
-    'docs/en/Customized_AT_Commands_and_Firmware/RainMaker_AT/index_of_abbreviations.rst',
 )
 
 

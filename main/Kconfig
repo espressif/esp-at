@@ -436,12 +436,6 @@ config AT_OTA_SSL_TOKEN_KEY
     default "dd93253c287f725de50d4071a05dd28b72056ca7"
     depends on AT_OTA_SSL_SUPPORT
 
-config AT_RAINMAKER_COMMAND_SUPPORT
-    bool "AT RAINMAKER command support."
-    default n
-    depends on AT_ENABLE
-    depends on IDF_TARGET_ESP32C3
-
 menu "AT Log Level"
 
     choice AT_LOG_DEFAULT_LEVEL

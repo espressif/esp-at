@@ -334,19 +334,6 @@ When ESP-AT receives network data and is not in :term:`Passthrough Mode`, it rep
 
 For an SSL connection in passive receive mode (AT+CIPRECVTYPE=1), the ``length`` reported on the AT command port may differ from the readable SSL data length. AT first returns the readable length at the SSL layer. If that length is 0, AT returns the readable length at the socket layer.
 
-.. only:: esp32c3
-
-    If third-party cloud commands are used, ESP-AT will report cloud important state changes or messages in the system.
-
-    .. list-table:: ESP-AT Message Report for Third-Party Cloud
-      :header-rows: 1
-      :widths: 60 60
-
-      * - ESP-AT Message Report
-        - Description
-      * - RainMaker AT Messages
-        - Please refer to :ref:`ESP-AT RainMaker Message Reports (active) <rm-at-messages>`
-
 .. _at-log-messages:
 
 AT Logs

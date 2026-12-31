@@ -159,10 +159,6 @@ ESP-AT 工程支持多个模组，并提供了模组的配置文件：:component
      - ESP32C3-SPI
      - - :project_file:`module_config/module_esp32c3-spi/sdkconfig.defaults`
        - :project_file:`module_config/module_esp32c3-spi/sdkconfig_silence.defaults`
-   * - ESP32-C3
-     - ESP32C3_RAINMAKER
-     - - :project_file:`module_config/module_esp32c3_rainmaker/sdkconfig.defaults`
-       - :project_file:`module_config/module_esp32c3_rainmaker/sdkconfig_silence.defaults`
    * - ESP32-C5
      - ESP32C5-4MB
      - - :project_file:`module_config/module_esp32c5_default/sdkconfig.defaults`

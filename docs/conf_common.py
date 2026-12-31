@@ -47,17 +47,11 @@ ETHERNET_DOCS = ['AT_Command_Set/Ethernet_AT_Commands.rst',
                  'Compile_and_Develop/How_to_enable_ESP_AT_Ethernet.rst',
                  'AT_Command_Examples/Ethernet_AT_Examples.rst']
 
-RAINMAKER_DOCS = ['Customized_AT_Commands_and_Firmware/RainMaker_AT/index_of_abbreviations.rst',
-                  'Customized_AT_Commands_and_Firmware/RainMaker_AT/index.rst',
-                  'Customized_AT_Commands_and_Firmware/RainMaker_AT/RainMaker_AT_Command_Set.rst',
-                  'Customized_AT_Commands_and_Firmware/RainMaker_AT/RainMaker_AT_Examples.rst',
-                  'Customized_AT_Commands_and_Firmware/RainMaker_AT/RainMaker_AT_OTA_Guide.rst']
-
 ESP32_DOCS = SDIO_DOCS + CLASSIC_BT_DOCS + BLE_DOCS + ETHERNET_DOCS
 
 ESP32C2_DOCS = SPI_DOCS + BLE_DOCS
 
-ESP32C3_DOCS = SPI_DOCS + BLE_DOCS + RAINMAKER_DOCS
+ESP32C3_DOCS = SPI_DOCS + BLE_DOCS
 
 ESP32C5_DOCS = SPI_DOCS + SDIO_DOCS + BLE_DOCS
 
