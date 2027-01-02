@@ -571,8 +571,8 @@ static esp_err_t at_web_start_scan_filter(uint8_t *phone_mac, uint8_t *password,
 #endif
         // delete scan list
         while (!SLIST_EMPTY(&s_router_all_list)) {
-            ESP_LOGD(TAG, "Delete SSID: %.*s", sizeof(item->ssid), item->ssid);
             item = SLIST_FIRST(&s_router_all_list);
+            ESP_LOGD(TAG, "Delete SSID: %.*s", sizeof(item->ssid), item->ssid);
             SLIST_REMOVE(&s_router_all_list, item, router_obj, next);
             free(item);
         }
